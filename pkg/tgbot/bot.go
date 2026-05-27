@@ -29,7 +29,8 @@ type bot struct {
 	threadID     int
 	botID        int64   // Telegram user ID of the bot itself (0 if unknown)
 	botName      string  // @username without leading @ (empty if unknown)
-	stateMachine stateFn // current state; replaced after every update
+	stateMachine   stateFn // current state; replaced after every update
+	currentStateID StateID // serializable name of stateMachine's current logical state
 	etron.API
 	ctx     context.Context
 	db      *db.Connection
@@ -44,12 +45,13 @@ type bot struct {
 	}
 	lastUpdated time.Time
 	queryState  struct {
-		has               *dt.Set[dispatch.MinutesAppQueryType]
-		entry             *dispatch.MinutesOpRegistration
-		op                *dispatch.MinutesOperation
-		inProgress        bool
-		params            models.Params
-		selectionAttempts int
+		has                *dt.Set[dispatch.MinutesAppQueryType]
+		entry              *dispatch.MinutesOpRegistration
+		op                 *dispatch.MinutesOperation
+		inProgress         bool
+		pendingRequirement *dispatch.MinutesAppQueryType // requirement currently awaiting user input
+		params             models.Params
+		selectionAttempts  int
 	}
 	state struct {
 		info             *etron.ChatFullInfo
@@ -61,11 +63,12 @@ func (b *bot) resetState() stateFn {
 	b.queryState.entry = nil
 	b.queryState.op = nil
 	b.queryState.inProgress = false
+	b.queryState.pendingRequirement = nil
 	b.queryState.has = &dt.Set[dispatch.MinutesAppQueryType]{}
 	b.queryState.selectionAttempts = 0
 	b.queryState.params = models.Params{Limit: 10}
 	b.state.trackingKeyboard.Store(0)
-	return b.handleMessage
+	return b.setState(StateIDIdle, b.handleMessage)
 }
 
 func (b *bot) isAwaitingInput() bool {
@@ -143,6 +146,7 @@ func (b *bot) updateMetrics(u *etron.Update) {
 }
 
 func (b *bot) handleMessage(u *etron.Update) stateFn {
+	b.currentStateID = StateIDIdle
 	switch {
 	case u.Message != nil:
 		return b.dispatchMessage(b.cleanInput(u.Message.Text))
@@ -161,7 +165,7 @@ func (b *bot) handleMessage(u *etron.Update) stateFn {
 
 		fallthrough
 	default:
-		return b.handleMessage
+		return b.setState(StateIDIdle, b.handleMessage)
 	}
 }
 

@@ -45,9 +45,10 @@ func (b *bot) searchParams(input string) *infra.SearchParams {
 }
 
 func (b *bot) promptFor(queryType dispatch.MinutesAppQueryType, prompt string, handler func(string) stateFn) stateFn {
+	b.queryState.pendingRequirement = &queryType
 	grip.Debug(b.grip("selecting").KV("type", queryType))
 	b.sendMarkdown(prompt)
-	return b.wrapInputAsHandler(handler, nil)
+	return b.setState(StateIDAwaitingInput, b.wrapInputAsHandler(handler, nil))
 }
 
 // captureNameResult is the shared success/failure path for capture functions

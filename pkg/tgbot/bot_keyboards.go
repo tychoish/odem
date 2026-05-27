@@ -54,7 +54,8 @@ func (b *bot) keyboardMinutesAppQueries() stateFn {
 		b.handleAPIResponse(b.DeleteMessage(b.chatID, int(prev)))
 	}
 
-	return b.wrapInputAsHandler(b.handleKeyboardResponse, b.keyboardMinutesAppQueries)
+	b.queryState.pendingRequirement = nil
+	return b.setState(StateIDKeyboard, b.wrapInputAsHandler(b.handleKeyboardResponse, b.keyboardMinutesAppQueries))
 }
 
 func (b *bot) handleKeyboardResponse(kbdValue string) stateFn {
