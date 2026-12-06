@@ -67,7 +67,7 @@ func TestUploadArtifactsEmptyDir(t *testing.T) {
 
 	// Create the build sub-directory so UploadArtifacts proceeds past the
 	// existence check, but leave it empty so no artifacts are found.
-	buildDir := filepath.Join(dir, tag)
+	buildDir := filepath.Join(dir, Name+"-"+tag)
 	if err := os.MkdirAll(buildDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -82,15 +82,15 @@ func TestUploadArtifactsTagStripping(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	// Tag with "odem-" prefix — the function should strip the prefix for the
-	// release ID but still look up the directory by the full tag.
+	// Tag with "odem-" prefix — UploadArtifacts strips the prefix for the
+	// release ID and resolves the build directory as "<Name>-<tag>".
 	tag := "odem-v1.2.3"
 
 	conf := &odem.Configuration{}
 	conf.Build.Tag = tag
 	conf.Build.Path = dir
 
-	buildDir := filepath.Join(dir, tag)
+	buildDir := filepath.Join(dir, Name+"-"+tag)
 	if err := os.MkdirAll(buildDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
