@@ -487,6 +487,7 @@ func (mao MinutesOperation) Registry() MinutesOpRegistration {
 			},
 			Reporter:  reportui.PopularSongsByKey,
 			MCP:       mcpsrv.NewTool(mcpsrv.PopularSongsByKey).Register,
+			Requires:  dt.MakeSet(irt.Args(MinutesAppQueryTypeKey)),
 			Messenger: msgui.PopularSongsByKey,
 		}
 	case MinutesAppOpTop20LeadersActiveInLastYear:
