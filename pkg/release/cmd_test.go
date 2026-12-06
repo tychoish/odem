@@ -161,7 +161,7 @@ func TestBinaryUploadRequiresTag(t *testing.T) {
 	if r.ExitCode == 0 {
 		t.Errorf("expected non-zero exit; output:\n%s", r.Combined)
 	}
-	// urfave/cli v3 says "Required flag 'tag' not set"
+	// confl says "required flag -tag not set"
 	if !strings.Contains(r.Combined, "tag") {
 		t.Errorf("error should mention 'tag'; got:\n%s", r.Combined)
 	}
