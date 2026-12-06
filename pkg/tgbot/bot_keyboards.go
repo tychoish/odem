@@ -2,6 +2,7 @@ package tgbot
 
 import (
 	"slices"
+	"strings"
 
 	etron "github.com/NicoNex/echotron/v3"
 	"github.com/tychoish/fun/dt"
@@ -9,10 +10,10 @@ import (
 	"github.com/tychoish/fun/stw"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem/pkg/dispatch"
+	"github.com/tychoish/odem/pkg/models"
 )
 
 func (b *bot) keyboardMinutesAppQueries() stateFn {
-	b.state.trackingKeyboard.Add(1)
 	btn := irt.Collect(
 		irt.Convert(dispatch.AllMinutesAppMessengerOps(),
 			func(mao dispatch.MinutesOperation) etron.InlineKeyboardButton {
@@ -25,26 +26,28 @@ func (b *bot) keyboardMinutesAppQueries() stateFn {
 	switch {
 	case b.metrics.sent.Load() == 0:
 		message = "Hello! Select a query to get started:"
-	case b.state.trackingKeyboard.Load() >= 1:
+	case b.state.trackingKeyboard.Load() != 0:
 		message = "Let's select a new query:"
-	case b.queryState.selectionAttempts >= b.conf.Telegram.MaxSelectionAttempts:
+	case b.queryState.selectionAttempts >= b.maxSelectionAttempts():
 		message = "Let's start over and select a new query:"
 	default:
 		message = "Minutes App Queries:"
 	}
 
+	cols := max(len(btn)/8, 1)
 	arm, err := b.SendMessage(message, b.chatID, &etron.MessageOptions{
 		MessageThreadID: int64(b.threadID),
 		ReplyMarkup: etron.InlineKeyboardMarkup{
-			InlineKeyboard: irt.Collect(slices.Chunk(btn, len(btn)/8)),
+			InlineKeyboard: irt.Collect(slices.Chunk(btn, cols)),
 		},
 	})
 
+	if err != nil {
+		b.handleAPIResponse(arm.Base(), err)
+	}
 	if arm.Result == nil {
 		grip.Error("no result from setting the keyboard")
 		return b.handleMessage
-	} else if err != nil {
-		b.handleAPIResponse(arm.Base(), err)
 	}
 
 	if prev := b.state.trackingKeyboard.Swap(int64(arm.Result.ID)); prev != 0 {
@@ -55,31 +58,43 @@ func (b *bot) keyboardMinutesAppQueries() stateFn {
 }
 
 func (b *bot) handleKeyboardResponse(kbdValue string) stateFn {
-	if kbdID := b.state.trackingKeyboard.Load(); kbdID != 0 {
-		for {
-			if b.state.trackingKeyboard.CompareAndSwap(kbdID, 0) {
-				grip.Info(b.grip("deleting keyboard").KV("kbd", kbdID))
-				b.handleAPIResponse(b.DeleteMessage(b.chatID, int(kbdID)))
-				break
-			}
-		}
+	if kbdID := b.state.trackingKeyboard.Swap(0); kbdID != 0 {
+		grip.Info(b.grip("deleting keyboard").KV("kbd", kbdID))
+		b.handleAPIResponse(b.DeleteMessage(b.chatID, int(kbdID)))
 	}
 
 	grip.Debug(grip.KV("type", "callback").KV("body", kbdValue))
 	if b.setupQuery(kbdValue) {
 		return b.discoverNext()
 	}
-	return b.handleMessage
+	return b.dispatchMessage(kbdValue)
+}
+
+func normalizeOpInput(opName string) string {
+	opName = strings.TrimSpace(strings.ToLower(opName))
+	if strings.HasPrefix(opName, "/") {
+		opName = strings.TrimPrefix(opName, "/")
+		if cmd, _, ok := strings.Cut(opName, "@"); ok {
+			opName = cmd
+		}
+	}
+	return opName
 }
 
 func (b *bot) setupQuery(opName string) bool {
-	op := dispatch.NewMinutesAppOperation(opName)
+	op := dispatch.NewMinutesAppOperation(normalizeOpInput(opName))
 	if !op.Ok() {
 		return false
 	}
+	reg := op.Registry()
+	if !reg.HasMessenger() && !reg.IsDocumentOp() {
+		return false
+	}
 	b.queryState.op = stw.Ptr(op)
-	b.queryState.entry = stw.Ptr(b.queryState.op.Registry())
+	b.queryState.entry = stw.Ptr(reg)
 	b.queryState.has = &dt.Set[dispatch.MinutesAppQueryType]{}
+	b.queryState.params = models.Params{Limit: 10}
+	b.queryState.selectionAttempts = 0
 	b.queryState.inProgress = true
 	b.sendMarkdown(joinstr("🎶 ok, lets find **", b.queryState.entry.Command, "** ... 🎶"))
 	return true

@@ -35,12 +35,16 @@ type metabot struct {
 // bot is created so that ambient conversation never allocates a bot.
 func (m *metabot) Update(update *etron.Update) {
 	threadID := extractThreadID(update)
-	if threadID != 0 && update.Message != nil && !m.isRelevantThreadMessage(update.Message) {
-		grip.Notice(grip.KV("op", "can't find message for thread").KV("chatID", m.chatID).KV("threadID", threadID))
+	if b, ok := m.bots.Load(threadID); ok {
+		if threadID != 0 && update.Message != nil && !b.isAwaitingInput() && !m.isRelevantThreadMessage(update.Message) {
+			grip.Notice(grip.KV("op", "can't find message for thread").KV("chatID", m.chatID).KV("threadID", threadID))
+			return
+		}
+		b.Update(update)
 		return
 	}
-	if b, ok := m.bots.Load(threadID); ok {
-		b.Update(update)
+	if threadID != 0 && update.Message != nil && !m.isRelevantThreadMessage(update.Message) {
+		grip.Notice(grip.KV("op", "can't find message for thread").KV("chatID", m.chatID).KV("threadID", threadID))
 		return
 	}
 	b := m.newBot(threadID)

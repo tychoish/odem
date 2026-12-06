@@ -3,6 +3,8 @@ package tgbot
 import (
 	"cmp"
 	"context"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -21,6 +23,7 @@ type stateFn func(*etron.Update) stateFn
 // by metabot; bot instances are created and dispatched to exclusively by their
 // parent metabot and never route updates themselves.
 type bot struct {
+	mu           sync.Mutex
 	chatID       int64
 	threadID     int
 	botID        int64   // Telegram user ID of the bot itself (0 if unknown)
@@ -60,12 +63,40 @@ func (b *bot) resetState() stateFn {
 	b.queryState.has = &dt.Set[dispatch.MinutesAppQueryType]{}
 	b.queryState.selectionAttempts = 0
 	b.queryState.params = models.Params{Limit: 10}
+	b.state.trackingKeyboard.Store(0)
 	return b.handleMessage
+}
+
+func (b *bot) isAwaitingInput() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.queryState.inProgress || b.state.trackingKeyboard.Load() != 0
+}
+
+// cleanInput removes a direct @botname mention (if present) and trims
+// surrounding whitespace so group-chat mentions don't pollute search terms.
+func (b *bot) cleanInput(text string) string {
+	if b.botName != "" {
+		mention := "@" + b.botName
+		lower := strings.ToLower(text)
+		lowerMention := strings.ToLower(mention)
+		for {
+			idx := strings.Index(lower, lowerMention)
+			if idx < 0 {
+				break
+			}
+			text = text[:idx] + text[idx+len(mention):]
+			lower = strings.ToLower(text)
+		}
+	}
+	return strings.TrimSpace(text)
 }
 
 // Update executes one state-machine step. It is called by metabot on every
 // routed update.
 func (b *bot) Update(update *etron.Update) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.updateMetrics(update)
 	if b.stateMachine != nil {
 		b.stateMachine = b.stateMachine(update)
@@ -81,14 +112,22 @@ func (b *bot) updateMetrics(u *etron.Update) {
 	defer b.setLastUpdated(b.lastUpdated.Add(btwn))
 	switch {
 	case u.Message != nil:
+		var from string
+		if u.Message.From != nil {
+			from = u.Message.From.Username
+		}
 		grip.Debug(b.grip("got message").
-			KV("from", u.Message.From.Username).
+			KV("from", from).
 			KV("recv", b.metrics.recv.Add(1)).
 			KV("since_last", btwn.String()).
 			KV("text", u.Message.Text))
 	case u.CallbackQuery != nil:
+		var from string
+		if u.CallbackQuery.From != nil {
+			from = u.CallbackQuery.From.Username
+		}
 		grip.Debug(b.grip("got query callback").
-			KV("from", u.CallbackQuery.From.Username).
+			KV("from", from).
 			KV("recv", b.metrics.recv.Add(1)).
 			KV("since_last", btwn.String()).
 			KV("data", u.CallbackQuery.Data))
@@ -105,9 +144,9 @@ func (b *bot) updateMetrics(u *etron.Update) {
 func (b *bot) handleMessage(u *etron.Update) stateFn {
 	switch {
 	case u.Message != nil:
-		return b.dispatchMessage(u.Message.Text)
+		return b.dispatchMessage(b.cleanInput(u.Message.Text))
 	case u.EditedMessage != nil:
-		return b.dispatchMessage(u.EditedMessage.Text)
+		return b.dispatchMessage(b.cleanInput(u.EditedMessage.Text))
 	case u.CallbackQuery != nil:
 		switch {
 		case b.state.trackingKeyboard.Load() != 0:

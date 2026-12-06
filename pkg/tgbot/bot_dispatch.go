@@ -14,10 +14,11 @@ import (
 	"github.com/tychoish/odem/pkg/release"
 )
 
-func (b *bot) dispatchMessage(msg string) stateFn {
+func (b *bot) dispatchMessage(msg string) (next stateFn) {
 	defer func() {
 		if p := recover(); p != nil {
 			grip.Alert(b.grip("recover").KV("panic", p).KV("stack", string(debug.Stack())))
+			next = b.resetState()
 		}
 	}()
 	msg = strings.ToLower(msg)
@@ -27,6 +28,22 @@ func (b *bot) dispatchMessage(msg string) stateFn {
 	case msg == "":
 		grip.Notice(b.grip("got message with empty text"))
 		return b.handleMessage
+	case isOrContainsCmd(msg, "limit reset"):
+		if !b.queryState.inProgress {
+			b.sendPlain("no operation in progress, can't set a limit right now, but select an option from the menu...")
+			return b.handleMessage
+		}
+		b.queryState.params.Limit = 20
+		b.sendPlain(fmt.Sprintln("(re)setting the limit to 20..."))
+		return b.discoverNext()
+	case isOrContainsCmd(msg, "reset year"):
+		if !b.queryState.inProgress {
+			b.sendPlain("no operation in progress, so can't reset years right now, but select an option from the menu...")
+			return b.handleMessage
+		}
+		b.queryState.params.Years = nil
+		b.sendPlain("resetting year filter...")
+		return b.discoverNext()
 	case isOrContainsCmd(msg, "reset"):
 		b.sendPlain("resetting query...")
 		return b.resetState()
@@ -55,14 +72,6 @@ func (b *bot) dispatchMessage(msg string) stateFn {
 		b.sendMarkdown(b.stateMessage().Resolve())
 
 		return b.discoverNext()
-	case isOrContainsCmd(msg, "limit reset"):
-		if !b.queryState.inProgress {
-			b.sendPlain("no operation in progress, can't set a limit right now, but select an option from the menu...")
-			return b.handleMessage
-		}
-		b.queryState.params.Limit = 20
-		b.sendPlain(fmt.Sprintln("(re)setting the limit to 20..."))
-		return b.discoverNext()
 	case isOrContainsCmd(msg, "limit"):
 		if !b.queryState.inProgress {
 			b.sendPlain("no operation in progress, can't set a limit right now, but select an option from the menu...")
@@ -76,12 +85,6 @@ func (b *bot) dispatchMessage(msg string) stateFn {
 			b.queryState.params.Limit = n
 			b.sendPlain(fmt.Sprintln("set the limt to", b.queryState.params.Limit))
 		}
-		return b.discoverNext()
-	case isOrContainsCmd(msg, "reset year"):
-		if !b.queryState.inProgress {
-			b.sendPlain("no operation in progress, so can't reset a limit right now, but select an option from the menu...")
-		}
-		b.queryState.params.Years = []int{0}
 		return b.discoverNext()
 	case isOrContainsCmd(msg, "commands", "cmds", "ops", "cmd", "opts", "opt"):
 		b.sendMarkdown(renderCommands().Resolve())

@@ -3,6 +3,7 @@ package tgbot
 import (
 	"bytes"
 	"fmt"
+	"strings"
 
 	etron "github.com/NicoNex/echotron/v3"
 	"github.com/tychoish/fun/irt"
@@ -49,15 +50,21 @@ func (b *bot) discoverNext() stateFn {
 }
 
 func (b *bot) wrapInputAsHandler(in func(string) stateFn, fallback func() stateFn) stateFn {
-	return func(u *etron.Update) stateFn {
+	var self stateFn
+	self = func(u *etron.Update) stateFn {
 		var text string
 		switch {
 		case u.Message != nil:
-			text = u.Message.Text
+			text = b.cleanInput(u.Message.Text)
+		case u.EditedMessage != nil:
+			text = b.cleanInput(u.EditedMessage.Text)
 		case u.CallbackQuery != nil:
-			text = u.CallbackQuery.Data
+			text = strings.TrimSpace(u.CallbackQuery.Data)
 		default:
-			return fallback()
+			if fallback != nil {
+				return fallback()
+			}
+			return self
 		}
 		if isEscapeInput(text) {
 			b.sendPlain("ok, starting over...")
@@ -66,6 +73,7 @@ func (b *bot) wrapInputAsHandler(in func(string) stateFn, fallback func() stateF
 		}
 		return in(text)
 	}
+	return self
 }
 
 // captureRetry sends errMsg and returns to the selection loop, but aborts
@@ -79,7 +87,7 @@ func (b *bot) captureRetry(errMsg string, retry func(string) stateFn) stateFn {
 		return b.resetState()
 	}
 	b.sendMarkdown(fmt.Sprintf("%s (attempt %d/%d — or say `cancel` to start over)", errMsg, b.queryState.selectionAttempts, max))
-	return b.wrapInputAsHandler(retry, b.discoverNext)
+	return b.wrapInputAsHandler(retry, nil)
 }
 
 func (b *bot) renderResults() stateFn {
