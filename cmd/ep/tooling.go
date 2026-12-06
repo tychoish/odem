@@ -37,9 +37,8 @@ func (b *BuildCmd) CommandAliases() map[string]string {
 	}
 }
 
-func (b *BuildCmd) Run(ctx context.Context) error {
-	odemcli.PrintUsage(odemcli.UsageWriter(ctx), "odem build", b)
-	return nil
+func (b *BuildCmd) Run(_ context.Context) error {
+	return odemcli.ErrShowHelp
 }
 
 func (b *BuildCmd) bind(rootCfg *odemcli.ConfigFlags) {
@@ -81,9 +80,8 @@ type ReleaseCmd struct {
 	Upload UploadCmd `cmd:"upload" help:"upload built artifacts for the given release tag to GitHub"`
 }
 
-func (r *ReleaseCmd) Run(ctx context.Context) error {
-	odemcli.PrintUsage(odemcli.UsageWriter(ctx), "odem build release", r)
-	return nil
+func (r *ReleaseCmd) Run(_ context.Context) error {
+	return odemcli.ErrShowHelp
 }
 
 type UploadCmd struct {
@@ -118,9 +116,8 @@ func (d *DeployCmd) CommandAliases() map[string]string {
 	}
 }
 
-func (d *DeployCmd) Run(ctx context.Context) error {
-	odemcli.PrintUsage(odemcli.UsageWriter(ctx), "odem build deploy", d)
-	return nil
+func (d *DeployCmd) Run(_ context.Context) error {
+	return odemcli.ErrShowHelp
 }
 
 type buildLeafCmd struct {

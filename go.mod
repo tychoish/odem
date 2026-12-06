@@ -9,8 +9,8 @@ require (
 	github.com/masterminds/semver v1.5.0
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/tychoish/dbx v0.8.0
-	github.com/tychoish/fun v0.14.16
-	github.com/tychoish/grip v0.5.1-0.20261015112834-fa82ea9137e3
+	github.com/tychoish/fun v0.15.1-0.20261125144058-935b9b4fb281
+	github.com/tychoish/grip v0.5.1-0.20261206072559-968d4c863696
 	modernc.org/sqlite v1.64.0
 )
 

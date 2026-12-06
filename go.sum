@@ -103,10 +103,10 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/tychoish/dbx v0.8.0 h1:sYzg8QDDVm1B86NOkKWfudsx0o/OC7mIdo6VgCtZyoA=
 github.com/tychoish/dbx v0.8.0/go.mod h1:kNeFEaMw4g3Fl7XQKFc3VWfcOQ+66lefsvqlS9Wtffk=
-github.com/tychoish/fun v0.14.16 h1:r9Tj3ceP45eSToHYtJDJPUNCkWBmDaKG2+HnzDhT95g=
-github.com/tychoish/fun v0.14.16/go.mod h1:w4ViVsEnaBrCuqFbArDyBH9FOww/lc0NPoO1nki2a4s=
-github.com/tychoish/grip v0.5.1-0.20261015112834-fa82ea9137e3 h1:GyYIATj1WT+e5Cd2OdMMtjE3Qh12Df98RC0dfVZevQ0=
-github.com/tychoish/grip v0.5.1-0.20261015112834-fa82ea9137e3/go.mod h1:8tbspLhdUotXBv+KYTZTweT+3T9jiKUuFDRKUMPVDnQ=
+github.com/tychoish/fun v0.15.1-0.20261125144058-935b9b4fb281 h1:onxFap6UY5nFJ/QSDwDu+rRbE0nMg4AWOj6bb4Ftoyc=
+github.com/tychoish/fun v0.15.1-0.20261125144058-935b9b4fb281/go.mod h1:iwRajYMq/+xeg53g7J2DZ8Z6Z3vSdl7+BCM+7tZ8nLg=
+github.com/tychoish/grip v0.5.1-0.20261206072559-968d4c863696 h1:uagMn8t28RcK5njblyEICXvTjMzuGo6ruTVuVH6b9GY=
+github.com/tychoish/grip v0.5.1-0.20261206072559-968d4c863696/go.mod h1:H+b/UkZscpzLkLYYf8QYPp6wDJ8HK+1Wu750kqkUtmM=
 github.com/wk8/go-ordered-map/v2 v2.1.8 h1:5h/BUHu93oj4gIdvHHHGsScSTMijfx5PeYkE/fJgbpc=
 github.com/wk8/go-ordered-map/v2 v2.1.8/go.mod h1:5nJHM5DyteebpVlHnWMV0rPz6Zp7+xBAnxjb1X5vnTw=
 github.com/xo/terminfo v1.3.1 h1:4ZwPCuu4PEFw0PkNp3Hv/x3gqvgLCzYhurszsj101cM=

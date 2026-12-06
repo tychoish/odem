@@ -7,7 +7,6 @@ import (
 
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/odemcli"
-	"github.com/tychoish/odem/pkg/release"
 )
 
 // RootCmd is the top-level CLI struct parsed by tychoish/fun/confl.
@@ -41,9 +40,8 @@ func (r *RootCmd) CommandAliases() map[string]string {
 	}
 }
 
-func (r *RootCmd) Run(ctx context.Context) error {
-	odemcli.PrintUsage(odemcli.UsageWriter(ctx), release.Name, r)
-	return nil
+func (r *RootCmd) Run(_ context.Context) error {
+	return odemcli.ErrShowHelp
 }
 
 // NewRoot constructs a fully wired RootCmd ready for confl.ParseCommand / odemcli.Main.

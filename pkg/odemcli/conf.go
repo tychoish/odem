@@ -2,7 +2,6 @@ package odemcli
 
 import (
 	"cmp"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -19,26 +18,23 @@ import (
 // across commands. Fields omit default: tags so values specified at either a
 // parent or child command level can be merged via ResolveConfig.
 type ConfigFlags struct {
-	Conf  string `flag:"conf" help:"Set the path to override the default config file path (default: ~/.odem.yaml)"`
-	Level string `flag:"level" help:"specify logging threshold: emergency|alert|critical|error|warning|notice|info|debug (default: info)"`
+	Conf  string         `flag:"conf" help:"Set the path to override the default config file path (default: ~/.odem.yaml)"`
+	Level level.Priority `flag:"level" enum:"emergency=250,alert=225,critical=200,error=175,warning=150,notice=125,info=100,debug=50,trace=25" help:"specify logging threshold (default: info)"`
 }
 
 // ResolveConfig reads the configuration file and applies flag overrides and
 // runtime defaults. Flag slices should be ordered from most specific (leaf
 // command) to least specific (parent/root).
 func ResolveConfig(flags ...ConfigFlags) (*odem.Configuration, error) {
-	var confPath, lvlStr string
+	var confPath string
+	var lvl level.Priority
 	for _, f := range flags {
 		if confPath == "" {
 			confPath = f.Conf
 		}
-		if lvlStr == "" {
-			lvlStr = f.Level
+		if lvl == level.Invalid {
+			lvl = f.Level
 		}
-	}
-
-	if lvlStr != "" && level.FromString(lvlStr) == level.Invalid {
-		return nil, fmt.Errorf("%q is not a valid logging level", lvlStr)
 	}
 
 	confPath = cmp.Or(confPath, "~/.odem.yaml")
@@ -47,7 +43,7 @@ func ResolveConfig(flags ...ConfigFlags) (*odem.Configuration, error) {
 		return nil, err
 	}
 
-	conf.Settings.Level = cmp.Or(level.FromString(lvlStr), conf.Settings.Level, level.Info)
+	conf.Settings.Level = cmp.Or(lvl, conf.Settings.Level, level.Info)
 	grip.Sender().SetPriority(conf.Settings.Level)
 	grip.Debug("loaded configuration")
 

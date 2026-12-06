@@ -3,6 +3,7 @@ package ep
 import (
 	"context"
 	"io"
+	"os"
 
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/odem"
@@ -22,9 +23,8 @@ func (d *DocsCmd) CommandAliases() map[string]string {
 	}
 }
 
-func (d *DocsCmd) Run(ctx context.Context) error {
-	odemcli.PrintUsage(odemcli.UsageWriter(ctx), "odem docs", d)
-	return nil
+func (d *DocsCmd) Run(context.Context) error {
+	return odemcli.ErrShowHelp
 }
 
 type docLeafCmd struct {
@@ -33,7 +33,7 @@ type docLeafCmd struct {
 	parentCfgs []*odemcli.ConfigFlags
 }
 
-func (d *docLeafCmd) Run(ctx context.Context) (err error) {
+func (d *docLeafCmd) Run(context.Context) (err error) {
 	var ec erc.Collector
 	defer func() { err = ec.Resolve() }()
 	defer ec.Recover()
@@ -44,6 +44,6 @@ func (d *docLeafCmd) Run(ctx context.Context) (err error) {
 	}
 	defer func() { ec.Push(f.Close()) }()
 
-	_, err = io.Copy(odemcli.UsageWriter(ctx), f)
+	_, err = io.Copy(os.Stderr, f)
 	return err
 }
