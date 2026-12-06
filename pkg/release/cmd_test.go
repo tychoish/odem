@@ -72,12 +72,32 @@ type odemResult struct {
 // If dir is empty the test's TempDir is used.
 func runFrom(t *testing.T, dir string, args ...string) odemResult {
 	t.Helper()
+	return runFromEnv(t, dir, nil, args...)
+}
+
+// runFromEnv invokes the test binary from dir with optional environment
+// overrides and the given args.
+func runFromEnv(t *testing.T, dir string, envOverrides map[string]string, args ...string) odemResult {
+	t.Helper()
 	bin := ensureTestBinary(t)
 	if dir == "" {
 		dir = t.TempDir()
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
+	if len(envOverrides) > 0 {
+		env := make([]string, 0, len(os.Environ())+len(envOverrides))
+		for _, kv := range os.Environ() {
+			k, _, _ := strings.Cut(kv, "=")
+			if _, overridden := envOverrides[k]; !overridden {
+				env = append(env, kv)
+			}
+		}
+		for k, v := range envOverrides {
+			env = append(env, fmt.Sprintf("%s=%s", k, v))
+		}
+		cmd.Env = env
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -242,19 +262,71 @@ func TestBinaryDeployServiceRequiresInstance(t *testing.T) {
 
 // --------------------------------------------------------------------------
 // Outside-source-tree: LocalBuild must work from any working directory
-// because basePathCandidates includes ~/src/odem/.
+// via build.local_repo_path or the ~/src/odem/ fallback.
 // --------------------------------------------------------------------------
 
-// TestBinaryBuildFromTempDir verifies that `odem build` launched from a
-// temporary directory finds the source tree via the configured fallback path.
-// We only assert that the binary does NOT fail with "no odem checkout
-// discoverable"; an actual compilation error (missing toolchain, etc.) is
-// acceptable for a smoke test.
+func writeMinimalOdemRepo(t *testing.T, root string) {
+	t.Helper()
+	cmdDir := filepath.Join(root, "cmd")
+	if err := os.MkdirAll(cmdDir, 0o755); err != nil {
+		t.Fatalf("mkdir cmd: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/odem\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatalf("write go.mod: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(cmdDir, "odem.go"), []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatalf("write cmd/odem.go: %v", err)
+	}
+}
+
+// TestBinaryBuildFromTempDir verifies that `odem build odem` launched from an
+// outside-source-tree temporary directory discovers the checkout via both
+// the ~/src/odem/ fallback and build.local_repo_path without depending on the
+// host environment.
 func TestBinaryBuildFromTempDir(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	r := runFrom(t, dir, "build", "odem")
-	if strings.Contains(r.Combined, "no odem checkout discoverable") {
-		t.Errorf("binary should find source tree from temp dir; output:\n%s", r.Combined)
-	}
+
+	t.Run("HomeFallback", func(t *testing.T) {
+		t.Parallel()
+		fakeHome := t.TempDir()
+		repoDir := filepath.Join(fakeHome, "src", "odem")
+		writeMinimalOdemRepo(t, repoDir)
+
+		workDir := t.TempDir()
+		r := runFromEnv(t, workDir, map[string]string{"HOME": fakeHome}, "build", "odem")
+		if strings.Contains(r.Combined, "no odem checkout discoverable") {
+			t.Fatalf("binary should find source tree via ~/src/odem/; output:\n%s", r.Combined)
+		}
+		if r.ExitCode != 0 {
+			t.Fatalf("exit=%d want 0; output:\n%s", r.ExitCode, r.Combined)
+		}
+		if _, err := os.Stat(filepath.Join(repoDir, "build", "odem")); err != nil {
+			t.Errorf("expected built binary at %s: %v", filepath.Join(repoDir, "build", "odem"), err)
+		}
+	})
+
+	t.Run("LocalRepoPath", func(t *testing.T) {
+		t.Parallel()
+		fakeHome := t.TempDir()
+		repoDir := t.TempDir()
+		writeMinimalOdemRepo(t, repoDir)
+
+		confPath := filepath.Join(t.TempDir(), "conf.yaml")
+		confBody := fmt.Sprintf("build:\n  local_repo_path: %q\n", repoDir)
+		if err := os.WriteFile(confPath, []byte(confBody), 0o644); err != nil {
+			t.Fatalf("write conf: %v", err)
+		}
+
+		workDir := t.TempDir()
+		r := runFromEnv(t, workDir, map[string]string{"HOME": fakeHome}, "build", "odem", "--conf", confPath)
+		if strings.Contains(r.Combined, "no odem checkout discoverable") {
+			t.Fatalf("binary should find source tree via local_repo_path; output:\n%s", r.Combined)
+		}
+		if r.ExitCode != 0 {
+			t.Fatalf("exit=%d want 0; output:\n%s", r.ExitCode, r.Combined)
+		}
+		if _, err := os.Stat(filepath.Join(repoDir, "build", "odem")); err != nil {
+			t.Errorf("expected built binary at %s: %v", filepath.Join(repoDir, "build", "odem"), err)
+		}
+	})
 }
