@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"iter"
+	"strings"
 
 	"github.com/koki-develop/go-fzf"
 	"github.com/tychoish/fun/dt"
@@ -158,11 +159,11 @@ func FuzzySearchWithFallback[A, B any, S ~[]A](options S, toString func(A) strin
 		return irt.One(resolver(options[0])), nil
 	}
 
-	if sp.Input != "" {
+	if input := strings.TrimSpace(sp.Input); input != "" {
 		narrowed := irt.Collect(
 			NewFuzzySearch[A](options).
 				WithToString(toString).
-				Search(sp.Input))
+				Search(input))
 		switch {
 		case len(narrowed) == 1:
 			return irt.One(resolver(narrowed[0])), nil
