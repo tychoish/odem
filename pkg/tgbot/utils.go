@@ -10,8 +10,6 @@ import (
 	"github.com/tychoish/fun/strut"
 )
 
-func joinstr(args ...string) string { return strings.Join(args, "") }
-
 // extractThreadID returns the forum thread ID from an update, or 0 if the
 // update is not part of a thread.
 func extractThreadID(u *etron.Update) int {

@@ -10,6 +10,7 @@ import (
 
 	etron "github.com/NicoNex/echotron/v3"
 	"github.com/tychoish/fun/dt"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
@@ -77,7 +78,7 @@ func (b *bot) isAwaitingInput() bool {
 // surrounding whitespace so group-chat mentions don't pollute search terms.
 func (b *bot) cleanInput(text string) string {
 	if b.botName != "" {
-		mention := "@" + b.botName
+		mention := strut.JOIN.WithConcat().Strings("@", b.botName)
 		lower := strings.ToLower(text)
 		lowerMention := strings.ToLower(mention)
 		for {
@@ -85,7 +86,7 @@ func (b *bot) cleanInput(text string) string {
 			if idx < 0 {
 				break
 			}
-			text = text[:idx] + text[idx+len(mention):]
+			text = strut.JOIN.WithConcat().Strings(text[:idx], text[idx+len(mention):])
 			lower = strings.ToLower(text)
 		}
 	}

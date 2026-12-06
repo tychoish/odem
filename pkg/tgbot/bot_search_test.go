@@ -16,6 +16,7 @@ import (
 	"github.com/tychoish/fun/dt"
 	"github.com/tychoish/fun/irt"
 	"github.com/tychoish/fun/srv"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/dispatch"
@@ -53,7 +54,7 @@ func newMockTG(t *testing.T) *mockTG {
 		m.calls = append(m.calls, recordedCall{
 			method: method,
 			text:   text,
-			data:   r.URL.RawQuery + " " + string(body),
+			data:   strut.JOIN.WithSpace().Strings(r.URL.RawQuery, string(body)),
 		})
 		m.mu.Unlock()
 
@@ -123,7 +124,7 @@ func newTestBotWithDB(t *testing.T, conn *db.Connection, ctx context.Context) (*
 		chatID:  12345,
 		botID:   999,
 		botName: "odem_test_bot",
-		api:     etron.CustomAPI(m.srv.URL+"/bot_test/", "_test"),
+		api:     etron.CustomAPI(strut.JOIN.WithConcat().Strings(m.srv.URL, "/bot_test/"), "_test"),
 		db:      conn,
 		ctx:     ctx,
 		conf:    conf,
@@ -278,7 +279,7 @@ func TestBotSearchFlows(t *testing.T) {
 		reg := *b.queryState.entry
 		reg.Requires = dt.MakeSet(irt.Args(dispatch.MinutesAppQueryTypeLeader, dispatch.MinutesAppQueryTypeDocumentOutput))
 		reg.Reporter = func(_ context.Context, _ *db.Connection, p reportui.Params) error {
-			_, err := p.ToWriter.Write([]byte("# " + p.Name + "\n"))
+			_, err := p.ToWriter.Write([]byte(strut.JOIN.WithConcat().Strings("# ", p.Name, "\n")))
 			return err
 		}
 		b.queryState.entry = &reg

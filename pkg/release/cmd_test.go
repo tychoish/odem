@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/tychoish/fun/strut"
 )
 
 // --------------------------------------------------------------------------
@@ -88,7 +90,7 @@ func runFrom(t *testing.T, dir string, args ...string) odemResult {
 			exitCode = -1
 		}
 	}
-	combined := stdout.String() + stderr.String()
+	combined := strut.JOIN.WithConcat().Strings(stdout.String(), stderr.String())
 	return odemResult{
 		Stdout:   stdout.String(),
 		Stderr:   stderr.String(),

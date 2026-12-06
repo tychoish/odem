@@ -11,6 +11,7 @@ import (
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/fun/ers"
 	"github.com/tychoish/fun/irt"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/fun/stw"
 	"github.com/tychoish/grip"
 )
@@ -70,7 +71,6 @@ func (fsi *FuzzySearchItems[T]) CaseSensitive(v bool) *FuzzySearchItems[T] {
 	fsi.caseSensitive = v
 	return fsi
 }
-func joinstr(args ...string) string                   { return irt.JoinStrings(irt.Slice(args)) }
 func (fsi *FuzzySearchItems[T]) Len() int             { return fsi.Slice.Len() }
 func (fsi *FuzzySearchItems[T]) toItem(m fzf.Match) T { return fsi.Index(m.Index) }
 func (fsi *FuzzySearchItems[T]) Search(searchFor string) iter.Seq[T] {
@@ -107,7 +107,7 @@ func (fsi *FuzzySearchItems[T]) WithSelections(idxs []int) *FuzzySearchItems[T] 
 
 func (fsi *FuzzySearchItems[T]) Find() iter.Seq2[T, error] {
 	args := []fzf.Option{
-		fzf.WithPrompt(joinstr(cmp.Or(fsi.prompt, "find (many)"), " => ")),
+		fzf.WithPrompt(strut.JOIN.WithConcat().Strings(cmp.Or(fsi.prompt, "find (many)"), " => ")),
 		fzf.WithCaseSensitive(fsi.caseSensitive),
 	}
 

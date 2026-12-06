@@ -66,7 +66,7 @@ func UploadArtifacts(ctx context.Context, conf *odem.Configuration) error {
 	}
 
 	var releaseID string
-	if strings.HasPrefix(conf.Build.Tag, joindash(Name, "")) {
+	if strings.HasPrefix(conf.Build.Tag, strut.JOIN.WithDash().Strings(Name, "")) {
 		releaseID = conf.Build.Tag[len(Name)+1:]
 	} else {
 		releaseID = conf.Build.Tag
@@ -90,26 +90,26 @@ func UploadArtifacts(ctx context.Context, conf *odem.Configuration) error {
 		case strings.Contains(name, "386"):
 			break
 		case strings.HasSuffix(name, ".zip") || strings.HasSuffix(name, ".tar.gz"):
-			archives.Add(joinstr(path, "#archive: ", name))
+			archives.Add(strut.JOIN.WithConcat().Strings(path, "#archive: ", name))
 		case strings.HasSuffix(name, ".sha256"):
-			checksums.Add(joinstr(path, "#checksum (sha256): ", name))
+			checksums.Add(strut.JOIN.WithConcat().Strings(path, "#checksum (sha256): ", name))
 		}
 
 		return nil
 	}); err != nil {
 		return err
 	}
-	if zw := filepath.Join(buildDir, "windows-amd64.lzma", joindot(Name, "exe")); fileExists(zw) {
-		binaries.Add(joinstr(zw, "#binary (+upx+lzma): ", zw))
+	if zw := filepath.Join(buildDir, "windows-amd64.lzma", strut.JOIN.WithDot().Strings(Name, "exe")); fileExists(zw) {
+		binaries.Add(strut.JOIN.WithConcat().Strings(zw, "#binary (+upx+lzma): ", zw))
 	}
 	if zw := filepath.Join(buildDir, "linux-amd64.lzma", Name); fileExists(zw) {
-		binaries.Add(joinstr(zw, "#binary (+upx+lzma): ", zw))
+		binaries.Add(strut.JOIN.WithConcat().Strings(zw, "#binary (+upx+lzma): ", zw))
 	}
-	if zw := filepath.Join(buildDir, joinstr(Name, "32")); fileExists(zw) {
-		binaries.Add(joinstr(zw, "#binary (+upx+lzma) linux-32bit: ", zw))
+	if zw := filepath.Join(buildDir, strut.JOIN.WithConcat().Strings(Name, "32")); fileExists(zw) {
+		binaries.Add(strut.JOIN.WithConcat().Strings(zw, "#binary (+upx+lzma) linux-32bit: ", zw))
 	}
-	if zw := filepath.Join(buildDir, joindot(Name, ".app")); fileExists(zw) {
-		binaries.Add(joinstr(zw, "#binary (+upx+lzma) macOS : ", zw))
+	if zw := filepath.Join(buildDir, strut.JOIN.WithDot().Strings(Name, ".app")); fileExists(zw) {
+		binaries.Add(strut.JOIN.WithConcat().Strings(zw, "#binary (+upx+lzma) macOS : ", zw))
 	}
 
 	if archives.Len()+binaries.Len()+checksums.Len() == 0 {

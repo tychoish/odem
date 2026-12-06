@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/odem"
 )
 
@@ -67,7 +68,7 @@ func TestUploadArtifactsEmptyDir(t *testing.T) {
 
 	// Create the build sub-directory so UploadArtifacts proceeds past the
 	// existence check, but leave it empty so no artifacts are found.
-	buildDir := filepath.Join(dir, Name+"-"+tag)
+	buildDir := filepath.Join(dir, strut.JOIN.WithDash().Strings(Name, tag))
 	if err := os.MkdirAll(buildDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestUploadArtifactsTagStripping(t *testing.T) {
 	conf.Build.Tag = tag
 	conf.Build.Path = dir
 
-	buildDir := filepath.Join(dir, Name+"-"+tag)
+	buildDir := filepath.Join(dir, strut.JOIN.WithDash().Strings(Name, tag))
 	if err := os.MkdirAll(buildDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

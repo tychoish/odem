@@ -16,6 +16,7 @@ import (
 	"github.com/tychoish/fun/confl"
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/fun/srv"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
@@ -251,7 +252,7 @@ func collectFlagsMeta(v reflect.Value, prefix string, out map[string]bool) {
 			if _, ok := fv.Addr().Interface().(flag.Value); !ok {
 				nextPrefix := prefix
 				if ns := f.Tag.Get("flag"); ns != "" && !f.Anonymous && f.IsExported() {
-					nextPrefix = prefix + ns + "."
+					nextPrefix = strut.JOIN.WithConcat().Strings(prefix, ns, ".")
 				}
 				collectFlagsMeta(fv, nextPrefix, out)
 				continue
@@ -262,11 +263,11 @@ func collectFlagsMeta(v reflect.Value, prefix string, out map[string]bool) {
 			continue
 		}
 		isBool := fv.Kind() == reflect.Bool
-		fullName := prefix + name
+		fullName := strut.JOIN.WithConcat().Strings(prefix, name)
 		if isBool && isTrueDefault(f.Tag.Get("default")) {
-			out["no-"+fullName] = true
+			out[strut.JOIN.WithDash().Strings("no", fullName)] = true
 			if s := f.Tag.Get("short"); s != "" {
-				out["no-"+s] = true
+				out[strut.JOIN.WithDash().Strings("no", s)] = true
 			}
 			continue
 		}

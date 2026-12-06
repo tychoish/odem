@@ -10,6 +10,7 @@ import (
 	"time"
 
 	etron "github.com/NicoNex/echotron/v3"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/odem"
 )
 
@@ -39,7 +40,7 @@ func newTestBot(t *testing.T) *bot {
 	var off atomic.Bool
 	b := &bot{
 		chatID: 12345,
-		API:    etron.CustomAPI(srv.URL+"/bot_test/", "_test"),
+		API:    etron.CustomAPI(strut.JOIN.WithConcat().Strings(srv.URL, "/bot_test/"), "_test"),
 		ctx:    context.Background(),
 		conf:   &odem.Configuration{},
 		off:    &off,
@@ -119,8 +120,9 @@ func TestHandleKeyboardCASDecrementTerminates(t *testing.T) {
 			t.Errorf("expected counter=0 after decrement, got %d", got)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("CAS decrement loop did not terminate within 1s — " +
-			"check CompareAndSwap argument order: must be (current_val, current_val-1)")
+		t.Fatal(strut.JOIN.WithConcat().Strings(
+			"CAS decrement loop did not terminate within 1s — ",
+			"check CompareAndSwap argument order: must be (current_val, current_val-1)",
+		))
 	}
 }
-

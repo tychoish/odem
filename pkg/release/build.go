@@ -15,6 +15,7 @@ import (
 	"github.com/tychoish/fun/exc"
 	"github.com/tychoish/fun/fnx"
 	"github.com/tychoish/fun/irt"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/fun/wpa"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem"
@@ -44,7 +45,7 @@ func BuildArtifacts(ctx context.Context, conf *odem.Configuration) error {
 		versionBuildPath := filepath.Join(basepath, conf.Build.Path, namePart)
 
 		for build := range irt.Slice(conf.Build.Targets) {
-			buildName := joindash(build.GOOS, build.GOARCH)
+			buildName := strut.JOIN.WithDash().Strings(build.GOOS, build.GOARCH)
 			binaryPath := filepath.Join(versionBuildPath, buildName)
 			if !conf.Runtime.DryRun {
 				ec.Push(mkdirdashp(binaryPath))
@@ -53,7 +54,7 @@ func BuildArtifacts(ctx context.Context, conf *odem.Configuration) error {
 			artifactName := fmt.Sprintf("%s-%s-%s-%s", Name, versionString, build.GOOS, build.GOARCH)
 			var binaryName string
 			if build.GOOS == "windows" {
-				binaryName = joindot(Name, "exe")
+				binaryName = strut.JOIN.WithDot().Strings(Name, "exe")
 			} else {
 				binaryName = Name
 			}
@@ -74,7 +75,7 @@ func BuildArtifacts(ctx context.Context, conf *odem.Configuration) error {
 			}
 
 			if !conf.Build.DisableCompression {
-				zpath := joindot(binaryPath, "lzma")
+				zpath := strut.JOIN.WithDot().Strings(binaryPath, "lzma")
 				if !conf.Runtime.DryRun {
 					ec.Push(mkdirdashp(zpath))
 				}
@@ -92,7 +93,7 @@ func BuildArtifacts(ctx context.Context, conf *odem.Configuration) error {
 				)
 
 				if build.GOARCH == "386" {
-					bin32 := filepath.Join(versionBuildPath, joinstr(Name, "32"))
+					bin32 := filepath.Join(versionBuildPath, strut.JOIN.WithConcat().Strings(Name, "32"))
 					steps = append(steps,
 						basecmd.Clone().WithName("cp").WithArgs(zbin, bin32),
 						basecmd.Clone().Shell("bash", fmt.Sprintf("sha256sum %s > %s.sha256", bin32, bin32)),
@@ -100,7 +101,7 @@ func BuildArtifacts(ctx context.Context, conf *odem.Configuration) error {
 				}
 
 				if build.GOOS == "darwin" && build.GOARCH == "arm64" {
-					binapp := filepath.Join(versionBuildPath, joindot(Name, "app"))
+					binapp := filepath.Join(versionBuildPath, strut.JOIN.WithDot().Strings(Name, "app"))
 					steps = append(steps,
 						basecmd.Clone().WithName("cp").WithArgs(binPath, binapp),
 						basecmd.Clone().Shell("bash", fmt.Sprintf("sha256sum %s > %s.sha256", binapp, binapp)),
@@ -110,13 +111,13 @@ func BuildArtifacts(ctx context.Context, conf *odem.Configuration) error {
 
 			switch build.GOOS {
 			case "windows":
-				zipball := filepath.Join(versionBuildPath, joindot(artifactName, "zip"))
+				zipball := filepath.Join(versionBuildPath, strut.JOIN.WithDot().Strings(artifactName, "zip"))
 				steps = append(steps,
 					basecmd.Clone().WithName("zip").WithArgs("-j", zipball, binPath),
 					basecmd.Clone().Shell("bash", fmt.Sprintf("sha256sum %s > %s.sha256", zipball, zipball)),
 				)
 			default:
-				tarball := filepath.Join(versionBuildPath, joindot(artifactName, "tar.gz"))
+				tarball := filepath.Join(versionBuildPath, strut.JOIN.WithDot().Strings(artifactName, "tar.gz"))
 				steps = append(steps,
 					basecmd.Clone().WithName("tar").WithArgs("czvf", tarball, "-C", binaryPath, binaryName),
 					basecmd.Clone().Shell("bash", fmt.Sprintf("sha256sum %s > %s.sha256", tarball, tarball)),

@@ -6,11 +6,12 @@ import (
 
 	"github.com/masterminds/semver"
 	"github.com/tychoish/fun/ers"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/grip"
 )
 
 func ValidateVersion(tag string) error {
-	if strings.HasPrefix(tag, joindash(Name, "")) {
+	if strings.HasPrefix(tag, strut.JOIN.WithDash().Strings(Name, "")) {
 		tag = tag[len(Name)+1:]
 	}
 
@@ -18,9 +19,6 @@ func ValidateVersion(tag string) error {
 }
 
 func ignorevalue[T any](_ T, err error) error { return err }
-func joinstr(s ...string) string              { return strings.Join(s, "") }
-func joindot(s ...string) string              { return strings.Join(s, ".") }
-func joindash(s ...string) string             { return strings.Join(s, "-") }
 
 func mkdirdashp(path string) error {
 	if fileExists(path) {

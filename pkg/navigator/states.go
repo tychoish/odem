@@ -8,6 +8,7 @@ import (
 
 	"github.com/tychoish/fun/dt"
 	"github.com/tychoish/fun/irt"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/infra"
@@ -93,7 +94,7 @@ func opMarker(label string) string {
 	if len(label) >= opMarkerWidth {
 		return label[:opMarkerWidth]
 	}
-	return label + strings.Repeat(" ", opMarkerWidth-len(label))
+	return strut.JOIN.WithConcat().Strings(label, strings.Repeat(" ", opMarkerWidth-len(label)))
 }
 
 func (n *Navigator) selectOp(_ context.Context) (stateFn, error) {
@@ -120,17 +121,17 @@ func (n *Navigator) selectOp(_ context.Context) (stateFn, error) {
 	if n.entity.leader == nil {
 		entries = append(entries, opEntry{display: navSetLeader})
 	} else {
-		entries = append(entries, opEntry{display: navUnsetLeader + n.entity.leader.Name})
+		entries = append(entries, opEntry{display: strut.JOIN.WithConcat().Strings(navUnsetLeader, n.entity.leader.Name)})
 	}
 	if n.entity.song == nil {
 		entries = append(entries, opEntry{display: navSetSong})
 	} else {
-		entries = append(entries, opEntry{display: navUnsetSong + n.entity.song.MenuFormat()})
+		entries = append(entries, opEntry{display: strut.JOIN.WithConcat().Strings(navUnsetSong, n.entity.song.MenuFormat())})
 	}
 	if n.entity.singing == nil {
 		entries = append(entries, opEntry{display: navSetSinging})
 	} else {
-		entries = append(entries, opEntry{display: navUnsetSinging + n.entity.singing.MenuFormat()})
+		entries = append(entries, opEntry{display: strut.JOIN.WithConcat().Strings(navUnsetSinging, n.entity.singing.MenuFormat())})
 	}
 	if len(n.entity.years) == 0 {
 		entries = append(entries, opEntry{display: navSetYears})
@@ -456,17 +457,17 @@ func (n *Navigator) followRespecifyLabel(req dispatch.MinutesAppQueryType) strin
 	switch req {
 	case dispatch.MinutesAppQueryTypeLeader:
 		if n.entity.leader != nil {
-			return "change leader: " + n.entity.leader.Name
+			return strut.JOIN.WithConcat().Strings("change leader: ", n.entity.leader.Name)
 		}
 		return "specify leader"
 	case dispatch.MinutesAppQueryTypeSong:
 		if n.entity.song != nil {
-			return "change song: " + n.entity.song.MenuFormat()
+			return strut.JOIN.WithConcat().Strings("change song: ", n.entity.song.MenuFormat())
 		}
 		return "specify song"
 	case dispatch.MinutesAppQueryTypeSinging:
 		if n.entity.singing != nil {
-			return "change singing: " + n.entity.singing.MenuFormat()
+			return strut.JOIN.WithConcat().Strings("change singing: ", n.entity.singing.MenuFormat())
 		}
 		return "specify singing"
 	case dispatch.MinutesAppQueryTypeYear:

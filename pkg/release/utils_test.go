@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/tychoish/fun/strut"
 )
 
 func TestValidateVersion(t *testing.T) {
@@ -34,7 +36,7 @@ func TestValidateVersion(t *testing.T) {
 		"totally-wrong",
 	}
 	for _, tag := range invalid {
-		t.Run("invalid/"+tag, func(t *testing.T) {
+		t.Run(strut.JOIN.WithSlash().Strings("invalid", tag), func(t *testing.T) {
 			t.Parallel()
 			if err := ValidateVersion(tag); err == nil {
 				t.Errorf("ValidateVersion(%q) expected error, got nil", tag)
@@ -79,19 +81,5 @@ func TestMkdirdashp(t *testing.T) {
 	// calling again on existing dir should be a no-op
 	if err := mkdirdashp(newDir); err != nil {
 		t.Fatalf("mkdirdashp on existing dir: %v", err)
-	}
-}
-
-func TestJoinHelpers(t *testing.T) {
-	t.Parallel()
-
-	if got := joinstr("a", "b", "c"); got != "abc" {
-		t.Errorf("joinstr: got %q, want %q", got, "abc")
-	}
-	if got := joindot("a", "b", "c"); got != "a.b.c" {
-		t.Errorf("joindot: got %q, want %q", got, "a.b.c")
-	}
-	if got := joindash("a", "b", "c"); got != "a-b-c" {
-		t.Errorf("joindash: got %q, want %q", got, "a-b-c")
 	}
 }

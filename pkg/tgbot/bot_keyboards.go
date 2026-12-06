@@ -7,6 +7,7 @@ import (
 	etron "github.com/NicoNex/echotron/v3"
 	"github.com/tychoish/fun/dt"
 	"github.com/tychoish/fun/irt"
+	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/fun/stw"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem/pkg/dispatch"
@@ -96,6 +97,6 @@ func (b *bot) setupQuery(opName string) bool {
 	b.queryState.params = models.Params{Limit: 10}
 	b.queryState.selectionAttempts = 0
 	b.queryState.inProgress = true
-	b.sendMarkdown(joinstr("🎶 ok, lets find **", b.queryState.entry.Command, "** ... 🎶"))
+	b.sendMarkdown(strut.JOIN.WithConcat().Strings("🎶 ok, lets find **", b.queryState.entry.Command, "** ... 🎶"))
 	return true
 }
