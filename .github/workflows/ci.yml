@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Cache initialized SQLite database
+        id: db-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/minutes.db
+          key: minutes-db-${{ hashFiles('pkg/db/setup.sql', 'pkg/db/views.sql', 'pkg/db/fasoladb/minutes.db') }}
+
+      - name: Initialize SQLite database
+        if: steps.db-cache.outputs.cache-hit != 'true'
+        run: go run ./cmd/odem.go setup
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test with race detector
+        # -p 1 serializes package binaries because pkg/db and pkg/tgbot both
+        # open /tmp/minutes.db and collide with SQLITE_BUSY when run concurrently.
+        run: go test -race -p 1 ./...
