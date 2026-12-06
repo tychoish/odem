@@ -183,7 +183,7 @@ type ReportCmd struct {
 
 func (r *ReportCmd) Run(ctx context.Context) error {
 	return odemcli.RunWithDB(ctx, []odemcli.ConfigFlags{r.ConfigFlags, derefCfg(r.parentCfg)}, nil, func(ctx context.Context, conn *db.Connection) error {
-		return dispatch.MinutesAppOpRetry.ReportDispatcher().Report(ctx, conn, r.ReportFlags.ToParams(nil, nil, false))
+		return dispatch.MinutesAppOpRetry.ReportDispatcher().Report(ctx, conn, r.ToParams(nil, nil, false))
 	})
 }
 
@@ -205,7 +205,7 @@ func (g *ReportGenerateCmd) Run(ctx context.Context) error {
 		}
 	}
 	return odemcli.RunWithDB(ctx, cfgs, nil, func(ctx context.Context, conn *db.Connection) error {
-		return reportui.Leader(ctx, conn, g.ReportFlags.ToParams(g.Args, g.parentRpt, false))
+		return reportui.Leader(ctx, conn, g.ToParams(g.Args, g.parentRpt, false))
 	})
 }
 

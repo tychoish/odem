@@ -148,7 +148,7 @@ func (c *ReportOpCmd) Run(ctx context.Context) error {
 		}
 	}
 	return odemcli.RunWithDB(ctx, cfgs, nil, func(ctx context.Context, conn *db.Connection) error {
-		return c.op.ReportDispatcher().Report(ctx, conn, c.ReportFlags.ToParams(c.Args, c.parentRpt, false))
+		return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args, c.parentRpt, false))
 	})
 }
 

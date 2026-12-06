@@ -8,7 +8,6 @@ import (
 	"github.com/tychoish/fun/dt"
 	"github.com/tychoish/fun/irt"
 	"github.com/tychoish/fun/strut"
-	"github.com/tychoish/fun/stw"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/models"
@@ -91,8 +90,8 @@ func (b *bot) setupQuery(opName string) bool {
 	if !reg.HasMessenger() && !reg.IsDocumentOp() {
 		return false
 	}
-	b.queryState.op = stw.Ptr(op)
-	b.queryState.entry = stw.Ptr(reg)
+	b.queryState.op = &op
+	b.queryState.entry = &reg
 	b.queryState.has = &dt.Set[dispatch.MinutesAppQueryType]{}
 	b.queryState.params = models.Params{Limit: 10}
 	b.queryState.selectionAttempts = 0
