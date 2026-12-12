@@ -14,6 +14,10 @@ import (
 	"github.com/tychoish/odem/pkg/release"
 )
 
+type configFlagProvider interface {
+	configFlags() *ConfigFlags
+}
+
 // ConfigFlags defines the configuration file and logging threshold flags shared
 // across commands. Fields omit default: tags so values specified at either a
 // parent or child command level can be merged via ResolveConfig.
@@ -21,6 +25,8 @@ type ConfigFlags struct {
 	Conf  string         `flag:"conf" help:"Set the path to override the default config file path (default: ~/.odem.yaml)"`
 	Level level.Priority `flag:"level" enum:"emergency=250,alert=225,critical=200,error=175,warning=150,notice=125,info=100,debug=50,trace=25" help:"specify logging threshold (default: info)"`
 }
+
+func (c *ConfigFlags) configFlags() *ConfigFlags { return c }
 
 // ResolveConfig reads the configuration file and applies flag overrides and
 // runtime defaults. Flag slices should be ordered from most specific (leaf

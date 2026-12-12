@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"reflect"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -17,7 +18,6 @@ import (
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/fun/srv"
 	"github.com/tychoish/fun/strut"
-	"github.com/tychoish/grip"
 	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/logger"
@@ -34,15 +34,41 @@ type Aliaser interface {
 	CommandAliases() map[string]string
 }
 
-type cancelCtxKey struct{}
+type configCtxKey struct{}
 
-func withCanceler(ctx context.Context) context.Context {
-	ctx, cancel := context.WithCancel(ctx)
-	return context.WithValue(ctx, cancelCtxKey{}, cancel)
+type lazyConfig struct {
+	once  sync.Once
+	flags *ConfigFlags
+	conf  *odem.Configuration
+	err   error
 }
 
-func GetCanceler(ctx context.Context) context.CancelFunc {
-	return ctx.Value(cancelCtxKey{}).(context.CancelFunc)
+func withLazyConfig(ctx context.Context, root confl.Commander) context.Context {
+	var flags *ConfigFlags
+	if p, ok := root.(configFlagProvider); ok {
+		flags = p.configFlags()
+	}
+	return context.WithValue(ctx, configCtxKey{}, &lazyConfig{flags: flags})
+}
+
+// Config resolves the configuration once on demand using the root command's
+// ConfigFlags and attaches it to the returned context.
+func Config(ctx context.Context) (context.Context, *odem.Configuration, error) {
+	lc, ok := ctx.Value(configCtxKey{}).(*lazyConfig)
+	if !ok || lc == nil {
+		return ctx, nil, errors.New("odemcli: configuration resolver not attached to context")
+	}
+	lc.once.Do(func() {
+		if lc.flags != nil {
+			lc.conf, lc.err = ResolveConfig(*lc.flags)
+		} else {
+			lc.conf, lc.err = ResolveConfig()
+		}
+	})
+	if lc.err != nil {
+		return ctx, nil, lc.err
+	}
+	return odem.WithConfiguration(ctx, lc.conf), lc.conf, nil
 }
 
 // Main runs root with signal handling, logging, service orchestration, and
@@ -56,7 +82,6 @@ func Main(root confl.Commander) {
 	ctx = srv.WithCleanup(ctx)
 	ctx = srv.SetBaseContext(ctx)
 	ctx = logger.Setup(ctx)
-	ctx = withCanceler(ctx)
 
 	err := Run(ctx, root, os.Args, os.Stderr)
 
@@ -89,6 +114,8 @@ func Run(ctx context.Context, root confl.Commander, args []string, out io.Writer
 	if err != nil {
 		return err
 	}
+
+	ctx = withLazyConfig(ctx, root)
 
 	err = cmd.Run(ctx)
 	if errors.Is(err, ErrShowHelp) {
@@ -148,15 +175,6 @@ func RunWithDB(
 		}
 		return fn(ctx, conn)
 	})
-}
-
-// WorkerWithTiming wraps op to log its execution duration.
-func WorkerWithTiming(name string, op func(context.Context) error) func(context.Context) error {
-	return func(ctx context.Context) error {
-		startAt := time.Now()
-		defer func() { grip.Info(grip.KV("name", name).KV("duration", time.Since(startAt))) }()
-		return op(ctx)
-	}
 }
 
 var timeTimeType = reflect.TypeFor[time.Time]()
