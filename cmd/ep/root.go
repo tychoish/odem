@@ -47,32 +47,16 @@ func (r *RootCmd) Run(_ context.Context) error {
 // NewRoot constructs a fully wired RootCmd ready for confl.ParseCommand / odemcli.Main.
 func NewRoot() *RootCmd {
 	r := &RootCmd{}
-	rootCfg := &r.ConfigFlags
-
-	r.Setup.parentCfg = rootCfg
-	r.Setup.Reset.parentCfgs = []*odemcli.ConfigFlags{&r.Setup.ConfigFlags, rootCfg}
-
-	r.Navigator.parentCfg = rootCfg
-	r.MCP.parentCfg = rootCfg
-	r.Telegram.parentCfg = rootCfg
-	r.Hacking.parentCfg = rootCfg
-	r.Version.parentCfg = rootCfg
 
 	r.Docs.Readme.path = "README.md"
-	r.Docs.Readme.parentCfgs = []*odemcli.ConfigFlags{&r.Docs.ConfigFlags, rootCfg}
 	r.Docs.Licenses.path = "LICENSE"
-	r.Docs.Licenses.parentCfgs = []*odemcli.ConfigFlags{&r.Docs.ConfigFlags, rootCfg}
 
-	r.Fuzzy.parentCfg = rootCfg
-	dispatch.BindReportOps(&r.Fuzzy, &r.Fuzzy.ReportFlags, &r.Fuzzy.ConfigFlags, rootCfg)
+	dispatch.BindReportOps(&r.Fuzzy, &r.Fuzzy.ReportFlags)
 
-	r.Report.parentCfg = rootCfg
-	r.Report.Generate.parentCfgs = []*odemcli.ConfigFlags{&r.Report.ConfigFlags, rootCfg}
 	r.Report.Generate.parentRpt = &r.Report.ReportFlags
-	r.Report.Batch.parentCfgs = []*odemcli.ConfigFlags{&r.Report.ConfigFlags, rootCfg}
-	dispatch.BindReportOps(&r.Report, &r.Report.ReportFlags, &r.Report.ConfigFlags, rootCfg)
+	dispatch.BindReportOps(&r.Report, &r.Report.ReportFlags)
 
-	r.Build.bind(rootCfg)
+	r.Build.bind()
 
 	return r
 }

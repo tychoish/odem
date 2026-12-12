@@ -11,7 +11,6 @@ import (
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/fun/fnx"
 	"github.com/tychoish/fun/wpa"
-	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/mcpsrv"
@@ -22,22 +21,25 @@ import (
 )
 
 type MCPCmd struct {
-	odemcli.ConfigFlags
 	HTTP bool   `flag:"http" help:"call to start use the http service"`
 	Addr string `flag:"addr" help:"address/interface to listen for requests (default: 127.0.0.1)"`
 	Port int    `flag:"port" help:"set the port to run the http service on (default: 1844)"`
-
-	parentCfg *odemcli.ConfigFlags
 }
 
 func (m *MCPCmd) Run(ctx context.Context) error {
-	return odemcli.RunWithDB(ctx, []odemcli.ConfigFlags{m.ConfigFlags, derefCfg(m.parentCfg)}, func(conf *odem.Configuration) {
-		conf.Runtime.RemoteMCP = m.HTTP
-		conf.Services.Address = cmp.Or(m.Addr, conf.Services.Address, "127.0.0.1")
-		conf.Services.Port = cmp.Or(m.Port, conf.Services.Port, 1844)
-	}, func(ctx context.Context, conn *db.Connection) error {
-		return mcpsrv.New(odem.GetConfiguration(ctx), conn, dispatch.AllMinutesAppMCPHandlers()).Run(ctx)
-	})
+	ctx, conf, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
+	}
+	conf.Runtime.RemoteMCP = m.HTTP
+	conf.Services.Address = cmp.Or(m.Addr, conf.Services.Address, "127.0.0.1")
+	conf.Services.Port = cmp.Or(m.Port, conf.Services.Port, 1844)
+
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	return mcpsrv.New(conf, conn, dispatch.AllMinutesAppMCPHandlers()).Run(ctx)
 }
 
 type WebhookFlags struct {
@@ -51,37 +53,42 @@ type TelegramFlags struct {
 }
 
 type TelegramCmd struct {
-	odemcli.ConfigFlags
 	Webhook  WebhookFlags  `flag:"webhook"`
 	Telegram TelegramFlags `flag:"telegram"`
-
-	parentCfg *odemcli.ConfigFlags
 }
 
 func (t *TelegramCmd) Run(ctx context.Context) error {
-	return odemcli.RunWithDB(ctx, []odemcli.ConfigFlags{t.ConfigFlags, derefCfg(t.parentCfg)}, func(conf *odem.Configuration) {
-		conf.Telegram.Webhook.Enabled = cmp.Or(t.Webhook.Enabled, conf.Telegram.Webhook.Enabled)
-		conf.Telegram.Webhook.URL = cmp.Or(t.Webhook.URL, conf.Telegram.Webhook.URL)
-		conf.Telegram.Webhook.Listen = cmp.Or(t.Webhook.Listen, conf.Telegram.Webhook.Listen)
-		conf.Telegram.MaxSelectionAttempts = cmp.Or(t.Telegram.MaxSelectionAttempts, conf.Telegram.MaxSelectionAttempts)
-	}, func(ctx context.Context, conn *db.Connection) error {
-		return tgbot.NewService(ctx, odem.GetConfiguration(ctx), conn).Start(ctx)
-	})
+	ctx, conf, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
+	}
+	conf.Telegram.Webhook.Enabled = cmp.Or(t.Webhook.Enabled, conf.Telegram.Webhook.Enabled)
+	conf.Telegram.Webhook.URL = cmp.Or(t.Webhook.URL, conf.Telegram.Webhook.URL)
+	conf.Telegram.Webhook.Listen = cmp.Or(t.Webhook.Listen, conf.Telegram.Webhook.Listen)
+	conf.Telegram.MaxSelectionAttempts = cmp.Or(t.Telegram.MaxSelectionAttempts, conf.Telegram.MaxSelectionAttempts)
+
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	return tgbot.NewService(ctx, conf, conn).Start(ctx)
 }
 
-type NavigateCmd struct {
-	odemcli.ConfigFlags
-	parentCfg *odemcli.ConfigFlags
-}
+type NavigateCmd struct{}
 
 func (n *NavigateCmd) Run(ctx context.Context) error {
-	return odemcli.RunWithDB(ctx, []odemcli.ConfigFlags{n.ConfigFlags, derefCfg(n.parentCfg)}, nil, func(ctx context.Context, conn *db.Connection) error {
-		return navigator.New(conn).Run(ctx)
-	})
+	ctx, _, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
+	}
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	return navigator.New(conn).Run(ctx)
 }
 
 type FuzzyCmd struct {
-	odemcli.ConfigFlags
 	dispatch.ReportFlags
 
 	MostLed             dispatch.ReportOpCmd `cmd:"most-led" help:"return all of the lessons a leader has given, and their frequence with information about the song (page, title, key)."`
@@ -121,21 +128,24 @@ type FuzzyCmd struct {
 	LeaderSelection     dispatch.ReportOpCmd `cmd:"leader-selection" help:"browse all leaders at minuted singings; use to set leader context for subsequent operations"`
 	YearSelections      dispatch.ReportOpCmd `cmd:"year-selections" help:"browse all years with minuted singings"`
 	LocalitySelections  dispatch.ReportOpCmd `cmd:"locality-selections" help:"browse all localities (states, regional communities, etc.)"`
-
-	parentCfg *odemcli.ConfigFlags
 }
 
 func (f *FuzzyCmd) Run(ctx context.Context) error {
-	return odemcli.RunWithDB(ctx, []odemcli.ConfigFlags{f.ConfigFlags, derefCfg(f.parentCfg)}, nil, func(ctx context.Context, conn *db.Connection) error {
-		if f.Name == "" {
-			return dispatch.MinutesAppOpRetry.ReportDispatcher().Op(ctx, conn, nil)
-		}
-		return dispatch.MinutesAppOpRetry.ReportDispatcher().Op(ctx, conn, []string{f.Name})
-	})
+	ctx, _, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
+	}
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	if f.Name == "" {
+		return dispatch.MinutesAppOpRetry.ReportDispatcher().Op(ctx, conn, nil)
+	}
+	return dispatch.MinutesAppOpRetry.ReportDispatcher().Op(ctx, conn, []string{f.Name})
 }
 
 type ReportCmd struct {
-	odemcli.ConfigFlags
 	dispatch.ReportFlags
 
 	MostLed             dispatch.ReportOpCmd `cmd:"most-led" help:"return all of the lessons a leader has given, and their frequence with information about the song (page, title, key)."`
@@ -177,65 +187,61 @@ type ReportCmd struct {
 	LocalitySelections  dispatch.ReportOpCmd `cmd:"locality-selections" help:"browse all localities (states, regional communities, etc.)"`
 	Generate            ReportGenerateCmd    `cmd:"generate" help:"render a report for a specific user, with interactive user selection"`
 	Batch               ReportBatchCmd       `cmd:"batch" help:"render all configured reports"`
-
-	parentCfg *odemcli.ConfigFlags
 }
 
 func (r *ReportCmd) Run(ctx context.Context) error {
-	return odemcli.RunWithDB(ctx, []odemcli.ConfigFlags{r.ConfigFlags, derefCfg(r.parentCfg)}, nil, func(ctx context.Context, conn *db.Connection) error {
-		return dispatch.MinutesAppOpRetry.ReportDispatcher().Report(ctx, conn, r.ToParams(nil, nil))
-	})
+	ctx, _, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
+	}
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	return dispatch.MinutesAppOpRetry.ReportDispatcher().Report(ctx, conn, r.ToParams(nil, nil))
 }
 
 type ReportGenerateCmd struct {
-	odemcli.ConfigFlags
 	dispatch.ReportFlags
 	Args []string `narg:"rest"`
 
-	parentCfgs []*odemcli.ConfigFlags
-	parentRpt  *dispatch.ReportFlags
+	parentRpt *dispatch.ReportFlags
 }
 
 func (g *ReportGenerateCmd) Run(ctx context.Context) error {
-	cfgs := make([]odemcli.ConfigFlags, 0, 1+len(g.parentCfgs))
-	cfgs = append(cfgs, g.ConfigFlags)
-	for _, p := range g.parentCfgs {
-		if p != nil {
-			cfgs = append(cfgs, *p)
-		}
+	ctx, _, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
 	}
-	return odemcli.RunWithDB(ctx, cfgs, nil, func(ctx context.Context, conn *db.Connection) error {
-		return reportui.Leader(ctx, conn, g.ToParams(g.Args, g.parentRpt))
-	})
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	return reportui.Leader(ctx, conn, g.ToParams(g.Args, g.parentRpt))
 }
 
-type ReportBatchCmd struct {
-	odemcli.ConfigFlags
-	parentCfgs []*odemcli.ConfigFlags
-}
+type ReportBatchCmd struct{}
 
 func (b *ReportBatchCmd) Run(ctx context.Context) error {
-	cfgs := make([]odemcli.ConfigFlags, 0, 1+len(b.parentCfgs))
-	cfgs = append(cfgs, b.ConfigFlags)
-	for _, p := range b.parentCfgs {
-		if p != nil {
-			cfgs = append(cfgs, *p)
-		}
+	ctx, conf, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
 	}
-	return odemcli.RunWithDB(ctx, cfgs, nil, func(ctx context.Context, conn *db.Connection) error {
-		conf := odem.GetConfiguration(ctx)
-		path := filepath.Join(erc.Must(os.Getwd()), conf.Reports.BasePath)
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(erc.Must(os.Getwd()), conf.Reports.BasePath)
 
-		var ec erc.Collector
-		var jobs dt.List[fnx.Worker]
+	var ec erc.Collector
+	var jobs dt.List[fnx.Worker]
 
-		// There's only one batch right now, and there's no benefit to splitting it up rn.
-		for batch := range slices.Values(conf.Reports.Batches) {
-			jobs.Extend(reportui.LeaderJobs(conn, filepath.Join(batch.Name, path), batch.Leaders))
-		}
+	// There's only one batch right now, and there's no benefit to splitting it up rn.
+	for batch := range slices.Values(conf.Reports.Batches) {
+		jobs.Extend(reportui.LeaderJobs(conn, filepath.Join(batch.Name, path), batch.Leaders))
+	}
 
-		ec.Push(wpa.RunWithPool(jobs.IteratorFront(), wpa.WorkerGroupConfDefaults()).Run(ctx))
+	ec.Push(wpa.RunWithPool(jobs.IteratorFront(), wpa.WorkerGroupConfDefaults()).Run(ctx))
 
-		return ec.Resolve()
-	})
+	return ec.Resolve()
 }

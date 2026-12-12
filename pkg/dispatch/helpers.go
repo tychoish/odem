@@ -119,31 +119,28 @@ func (rf ReportFlags) ToParams(args []string, parent *ReportFlags) reportui.Para
 
 // ReportOpCmd implements confl.Commander for a registered MinutesOperation.
 type ReportOpCmd struct {
-	odemcli.ConfigFlags
 	ReportFlags
 	Args []string `narg:"rest"`
 
-	op         MinutesOperation
-	parentCfgs []*odemcli.ConfigFlags
-	parentRpt  *ReportFlags
+	op        MinutesOperation
+	parentRpt *ReportFlags
 }
 
 func (c *ReportOpCmd) Run(ctx context.Context) error {
-	cfgs := make([]odemcli.ConfigFlags, 0, 1+len(c.parentCfgs))
-	cfgs = append(cfgs, c.ConfigFlags)
-	for _, p := range c.parentCfgs {
-		if p != nil {
-			cfgs = append(cfgs, *p)
-		}
+	ctx, _, err := odemcli.Config(ctx)
+	if err != nil {
+		return err
 	}
-	return odemcli.RunWithDB(ctx, cfgs, nil, func(ctx context.Context, conn *db.Connection) error {
-		return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args, c.parentRpt))
-	})
+	conn, err := db.Connect(ctx)
+	if err != nil {
+		return err
+	}
+	return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args, c.parentRpt))
 }
 
 // BindReportOps populates op and parent flag pointers on every ReportOpCmd field
 // of parent using the field's cmd: tag.
-func BindReportOps(parent any, parentRpt *ReportFlags, parentCfgs ...*odemcli.ConfigFlags) {
+func BindReportOps(parent any, parentRpt *ReportFlags) {
 	v := reflect.ValueOf(parent)
 	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
@@ -160,7 +157,6 @@ func BindReportOps(parent any, parentRpt *ReportFlags, parentCfgs ...*odemcli.Co
 		erc.InvariantOk(op.Ok() && op.Registry().HasReporter(), fmt.Sprintf("invalid report operation %q", name))
 		ptr := v.Field(i).Addr().Interface().(*ReportOpCmd)
 		ptr.op = op
-		ptr.parentCfgs = parentCfgs
 		ptr.parentRpt = parentRpt
 	}
 }

@@ -19,7 +19,6 @@ import (
 	"github.com/tychoish/fun/srv"
 	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/odem"
-	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/logger"
 	"github.com/tychoish/odem/pkg/release"
 )
@@ -140,41 +139,6 @@ func parseWithArgs(root confl.Commander, args []string, out io.Writer) (confl.Co
 	}()
 
 	return confl.ParseCommand(root)
-}
-
-// RunWithConfig resolves configuration from cfgFlags, applies mutate if
-// non-nil, attaches the configuration to ctx, and invokes fn.
-func RunWithConfig(
-	ctx context.Context,
-	cfgFlags []ConfigFlags,
-	mutate func(*odem.Configuration),
-	fn func(context.Context, *odem.Configuration) error,
-) error {
-	conf, err := ResolveConfig(cfgFlags...)
-	if err != nil {
-		return err
-	}
-	if mutate != nil {
-		mutate(conf)
-	}
-	ctx = odem.WithConfiguration(ctx, conf)
-	return fn(ctx, conf)
-}
-
-// RunWithDB resolves configuration, connects to the database, and invokes fn.
-func RunWithDB(
-	ctx context.Context,
-	cfgFlags []ConfigFlags,
-	mutate func(*odem.Configuration),
-	fn func(context.Context, *db.Connection) error,
-) error {
-	return RunWithConfig(ctx, cfgFlags, mutate, func(ctx context.Context, _ *odem.Configuration) error {
-		conn, err := db.Connect(ctx)
-		if err != nil {
-			return err
-		}
-		return fn(ctx, conn)
-	})
 }
 
 var timeTimeType = reflect.TypeFor[time.Time]()

@@ -99,6 +99,11 @@ func TestCLIHelpAndAliases(t *testing.T) {
 				t.Errorf("deploy help missing %q:\n%s", want, buf.String())
 			}
 		}
+		for _, unwanted := range []string{"-conf", "-level"} {
+			if strings.Contains(buf.String(), unwanted) {
+				t.Errorf("subcommand help should not repeat root flag %q:\n%s", unwanted, buf.String())
+			}
+		}
 	})
 
 	t.Run("docs README alias", func(t *testing.T) {
@@ -129,7 +134,7 @@ func TestCLIHelpAndAliases(t *testing.T) {
 
 	t.Run("invalid level returns error", func(t *testing.T) {
 		var buf bytes.Buffer
-		err := odemcli.Run(context.Background(), NewRoot(), []string{"odem", "hack", "-level", "not-a-level"}, &buf)
+		err := odemcli.Run(context.Background(), NewRoot(), []string{"odem", "-level", "not-a-level", "hack"}, &buf)
 		if err == nil {
 			t.Fatal("expected invalid level error, got nil")
 		}

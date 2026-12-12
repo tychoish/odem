@@ -120,7 +120,7 @@ func runFromEnv(t *testing.T, dir string, envOverrides map[string]string, args .
 }
 
 // emptyConfPath writes an empty yaml config file and returns its path.
-// Pass it as: odem build --conf <path> <subcommand>
+// Pass it as: odem --conf <path> <subcommand>
 // This prevents tests from inheriting deploy settings (remote, instance, etc.)
 // from the developer's ~/.odem.yaml.
 func emptyConfPath(t *testing.T) string {
@@ -239,7 +239,7 @@ func TestBinaryUploadOdemPrefixedTag(t *testing.T) {
 func TestBinaryDeployRestartRequiresInstance(t *testing.T) {
 	t.Parallel()
 	conf := emptyConfPath(t)
-	r := runFrom(t, t.TempDir(), "build", "deploy", "--conf", conf, "restart")
+	r := runFrom(t, t.TempDir(), "--conf", conf, "build", "deploy", "restart")
 	if r.ExitCode == 0 {
 		t.Errorf("expected non-zero exit; output:\n%s", r.Combined)
 	}
@@ -251,7 +251,7 @@ func TestBinaryDeployRestartRequiresInstance(t *testing.T) {
 func TestBinaryDeployServiceRequiresInstance(t *testing.T) {
 	t.Parallel()
 	conf := emptyConfPath(t)
-	r := runFrom(t, t.TempDir(), "build", "deploy", "--conf", conf, "service")
+	r := runFrom(t, t.TempDir(), "--conf", conf, "build", "deploy", "service")
 	if r.ExitCode == 0 {
 		t.Errorf("expected non-zero exit; output:\n%s", r.Combined)
 	}
@@ -318,7 +318,7 @@ func TestBinaryBuildFromTempDir(t *testing.T) {
 		}
 
 		workDir := t.TempDir()
-		r := runFromEnv(t, workDir, map[string]string{"HOME": fakeHome}, "build", "odem", "--conf", confPath)
+		r := runFromEnv(t, workDir, map[string]string{"HOME": fakeHome}, "--conf", confPath, "build", "odem")
 		if strings.Contains(r.Combined, "no odem checkout discoverable") {
 			t.Fatalf("binary should find source tree via local_repo_path; output:\n%s", r.Combined)
 		}

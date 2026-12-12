@@ -11,7 +11,6 @@ import (
 )
 
 type DocsCmd struct {
-	odemcli.ConfigFlags
 	Readme   docLeafCmd `cmd:"readme" help:"display README.md"`
 	Licenses docLeafCmd `cmd:"licenses" help:"display LICENSE"`
 }
@@ -28,9 +27,7 @@ func (d *DocsCmd) Run(context.Context) error {
 }
 
 type docLeafCmd struct {
-	odemcli.ConfigFlags
-	path       string
-	parentCfgs []*odemcli.ConfigFlags
+	path string
 }
 
 func (d *docLeafCmd) Run(context.Context) (err error) {
