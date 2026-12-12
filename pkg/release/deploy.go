@@ -28,8 +28,8 @@ func UpdateForDeploy(ctx context.Context, conf *odem.Configuration) error {
 		return LocalUpdate(ctx, conf)
 	}
 
-	grip.Info(grip.KV("op", "rebuilding").KV("host", conf.Build.Deploy.Remote))
-	return infra.Command(ctx).SSH(conf.Build.Deploy.Remote, Name, "update").Run(ctx)
+	grip.Info(grip.KV("op", "updating").KV("host", conf.Build.Deploy.Remote))
+	return infra.Command(ctx).SSH(conf.Build.Deploy.Remote, remoteOdemBuildCmd(conf, "update")).Run(ctx)
 }
 
 func RestartService(ctx context.Context, conf *odem.Configuration) error {
@@ -54,7 +54,11 @@ func BuildForDeploy(ctx context.Context, conf *odem.Configuration) error {
 	}
 
 	grip.Info(grip.KV("op", "rebuilding").KV("host", conf.Build.Deploy.Remote))
-	return infra.Command(ctx).SSH(conf.Build.Deploy.Remote, fmt.Sprintf("cd %s; odem build odem", conf.Build.Deploy.RemotePath)).Run(ctx)
+	return infra.Command(ctx).SSH(conf.Build.Deploy.Remote, remoteOdemBuildCmd(conf, "odem")).Run(ctx)
+}
+
+func remoteOdemBuildCmd(conf *odem.Configuration, subcmd string) string {
+	return fmt.Sprintf("cd %s; odem build %s", conf.Build.Deploy.RemotePath, subcmd)
 }
 
 func getServiceRestartArgs(conf *odem.Configuration) []string {

@@ -92,3 +92,16 @@ func TestRestartServiceRejectsEmptyRemote(t *testing.T) {
 		t.Errorf("error should mention 'remote'; got: %v", err)
 	}
 }
+
+func TestRemoteOdemBuildCmd(t *testing.T) {
+	t.Parallel()
+	conf := &odem.Configuration{}
+	conf.Build.Deploy.RemotePath = "/srv/odem"
+
+	if got, want := remoteOdemBuildCmd(conf, "odem"), "cd /srv/odem; odem build odem"; got != want {
+		t.Errorf("remoteOdemBuildCmd(odem) = %q, want %q", got, want)
+	}
+	if got, want := remoteOdemBuildCmd(conf, "update"), "cd /srv/odem; odem build update"; got != want {
+		t.Errorf("remoteOdemBuildCmd(update) = %q, want %q", got, want)
+	}
+}
