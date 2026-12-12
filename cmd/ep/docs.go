@@ -11,8 +11,8 @@ import (
 )
 
 type DocsCmd struct {
-	Readme   docLeafCmd `cmd:"readme" help:"display README.md"`
-	Licenses docLeafCmd `cmd:"licenses" help:"display LICENSE"`
+	Readme   ReadmeCmd   `cmd:"readme" help:"display README.md"`
+	Licenses LicensesCmd `cmd:"licenses" help:"display LICENSE"`
 }
 
 func (d *DocsCmd) CommandAliases() map[string]string {
@@ -26,16 +26,20 @@ func (d *DocsCmd) Run(context.Context) error {
 	return odemcli.ErrShowHelp
 }
 
-type docLeafCmd struct {
-	path string
-}
+type ReadmeCmd struct{}
 
-func (d *docLeafCmd) Run(context.Context) (err error) {
+func (ReadmeCmd) Run(context.Context) error { return printDoc("README.md") }
+
+type LicensesCmd struct{}
+
+func (LicensesCmd) Run(context.Context) error { return printDoc("LICENSE") }
+
+func printDoc(path string) (err error) {
 	var ec erc.Collector
 	defer func() { err = ec.Resolve() }()
 	defer ec.Recover()
 
-	f, err := odem.GetFile(d.path)
+	f, err := odem.GetFile(path)
 	if !ec.PushOk(err) {
 		return
 	}

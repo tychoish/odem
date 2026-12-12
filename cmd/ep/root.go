@@ -44,19 +44,10 @@ func (r *RootCmd) Run(_ context.Context) error {
 	return odemcli.ErrShowHelp
 }
 
-// NewRoot constructs a fully wired RootCmd ready for confl.ParseCommand / odemcli.Main.
-func NewRoot() *RootCmd {
-	r := &RootCmd{}
-
-	r.Docs.Readme.path = "README.md"
-	r.Docs.Licenses.path = "LICENSE"
-
+// BindReportOps wires ReportOpCmd fields until ep-report-dispatch switches
+// FuzzyCmd and ReportCmd to confl.Subcommander.
+func (r *RootCmd) BindReportOps() {
 	dispatch.BindReportOps(&r.Fuzzy, &r.Fuzzy.ReportFlags)
-
 	r.Report.Generate.parentRpt = &r.Report.ReportFlags
 	dispatch.BindReportOps(&r.Report, &r.Report.ReportFlags)
-
-	r.Build.bind()
-
-	return r
 }

@@ -114,6 +114,10 @@ func Run(ctx context.Context, root confl.Commander, args []string, out io.Writer
 		return err
 	}
 
+	if b, ok := root.(interface{ BindReportOps() }); ok {
+		b.BindReportOps()
+	}
+
 	ctx = withLazyConfig(ctx, root)
 
 	err = cmd.Run(ctx)

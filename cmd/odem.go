@@ -6,5 +6,5 @@ import (
 )
 
 func main() {
-	odemcli.Main(ep.NewRoot())
+	odemcli.Main(&ep.RootCmd{})
 }
