@@ -146,7 +146,7 @@ func TestCLIHelpAndAliases(t *testing.T) {
 	t.Run("report params merge parent and child flags", func(t *testing.T) {
 		parent := dispatch.ReportFlags{Stdout: true, Limit: 10, Years: []int{2022}}
 		child := dispatch.ReportFlags{Prefix: "/tmp/out", NoAsk: true}
-		p := child.ToParams([]string{"Bud Oliver"}, &parent, false)
+		p := child.ToParams([]string{"Bud Oliver"}, &parent)
 		if p.Name != "Bud Oliver" {
 			t.Errorf("Name = %q, want Bud Oliver", p.Name)
 		}

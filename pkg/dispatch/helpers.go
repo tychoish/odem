@@ -42,10 +42,6 @@ func fuzzySelectOperation(arg string) MinutesOperation {
 		if operation.Ok() {
 			return operation
 		}
-		if newop := NewMinutesAppOperation(operation.String()); newop.Ok() {
-			grip.Debug(grip.MPrintln("succeeded to identify %s on fallback", newop))
-			return newop
-		}
 
 		if err != nil {
 			grip.Warning(grip.MPrintf("operation %q is not valid, %v, retrying", operation.String(), err))
@@ -56,13 +52,6 @@ func fuzzySelectOperation(arg string) MinutesOperation {
 	grip.Debug(grip.MPrintln("selected", operation.String()))
 	return operation
 }
-
-type aliasFilter func(string, MinutesOperation) (string, MinutesOperation)
-
-func kebabTo(k string, sep string) string                                 { return strings.ReplaceAll(k, "-", sep) }
-func joinKebabs(k string, v MinutesOperation) (string, MinutesOperation)  { return kebabTo(k, ""), v }
-func kebab2Space(k string, v MinutesOperation) (string, MinutesOperation) { return kebabTo(k, " "), v }
-func kebab2Dots(k string, v MinutesOperation) (string, MinutesOperation)  { return kebabTo(k, "."), v }
 
 // AllMinutesAppNavigatorOps returns operations suitable for the navigator UI:
 // all reporter ops excluding Retry and Exit, which are handled by the
@@ -95,7 +84,7 @@ type ReportFlags struct {
 }
 
 // ToParams merges rf with optional positional args and parent flags into reportui.Params.
-func (rf ReportFlags) ToParams(args []string, parent *ReportFlags, defaultStdout bool) reportui.Params {
+func (rf ReportFlags) ToParams(args []string, parent *ReportFlags) reportui.Params {
 	var pName, pPrefix string
 	var pLimit int
 	var pYears []int
@@ -122,7 +111,7 @@ func (rf ReportFlags) ToParams(args []string, parent *ReportFlags, defaultStdout
 			Limit: cmp.Or(rf.Limit, pLimit),
 			Years: years,
 		},
-		ToStdout:              rf.Stdout || pStdout || defaultStdout,
+		ToStdout:              rf.Stdout || pStdout,
 		PathPrefix:            cmp.Or(rf.Prefix, pPrefix),
 		SuppressInteractivity: rf.NoAsk || pNoAsk,
 	}
@@ -148,7 +137,7 @@ func (c *ReportOpCmd) Run(ctx context.Context) error {
 		}
 	}
 	return odemcli.RunWithDB(ctx, cfgs, nil, func(ctx context.Context, conn *db.Connection) error {
-		return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args, c.parentRpt, false))
+		return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args, c.parentRpt))
 	})
 }
 

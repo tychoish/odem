@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"iter"
+	"strings"
 
 	"github.com/tychoish/fun/adt"
 	"github.com/tychoish/fun/dt"
@@ -28,19 +29,20 @@ func init() {
 	aliases.addCommands()
 	aliases.addAlaises()
 	aliases.addFallback()
-	aliases.withJoinedWords()
-	aliases.withSpacedWords()
-	aliases.withDottedWords()
+	aliases.addAliasesWithSep("")
+	aliases.addAliasesWithSep(" ")
+	aliases.addAliasesWithSep(".")
 }
 
 func getAliases(mao MinutesOperation) []string { return mao.Aliases() }
 func (am *aliasMap) addFallback()              { am.Store("", MinutesAppOpInvalid) }
 func (am *aliasMap) addAlaises()               { am.Extend(MinutesAppAliasMapping()) }
 func (am *aliasMap) addCommands()              { am.Extend(AllMinutesAppCommands()) }
-func (am *aliasMap) with(f aliasFilter)        { am.Extend(irt.Convert2(MinutesAppAliasMapping(), f)) }
-func (am *aliasMap) withJoinedWords()          { am.with(joinKebabs) }
-func (am *aliasMap) withSpacedWords()          { am.with(kebab2Space) }
-func (am *aliasMap) withDottedWords()          { am.with(kebab2Dots) }
+func (am *aliasMap) addAliasesWithSep(sep string) {
+	am.Extend(irt.Convert2(MinutesAppAliasMapping(), func(k string, v MinutesOperation) (string, MinutesOperation) {
+		return strings.ReplaceAll(k, "-", sep), v
+	}))
+}
 
 type MinutesOpRegistration struct {
 	ID          MinutesOperation
