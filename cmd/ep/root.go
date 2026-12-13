@@ -6,7 +6,6 @@ import (
 	"context"
 	"flag"
 
-	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/odemcli"
 )
 
@@ -43,12 +42,4 @@ func (r *RootCmd) CommandAliases() map[string]string {
 
 func (r *RootCmd) Run(_ context.Context) error {
 	return flag.ErrHelp
-}
-
-// BindReportOps wires ReportOpCmd fields until ep-report-dispatch switches
-// FuzzyCmd and ReportCmd to confl.Subcommander.
-func (r *RootCmd) BindReportOps() {
-	dispatch.BindReportOps(&r.Fuzzy, &r.Fuzzy.ReportFlags)
-	r.Report.Generate.parentRpt = &r.Report.ReportFlags
-	dispatch.BindReportOps(&r.Report, &r.Report.ReportFlags)
 }

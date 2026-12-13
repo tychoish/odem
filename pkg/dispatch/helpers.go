@@ -5,10 +5,9 @@ import (
 	"context"
 	"fmt"
 	"iter"
-	"reflect"
 	"strings"
 
-	"github.com/tychoish/fun/erc"
+	"github.com/tychoish/fun/confl"
 	"github.com/tychoish/grip"
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/infra"
@@ -83,37 +82,21 @@ type ReportFlags struct {
 	NoAsk  bool   `flag:"no-ask" help:"suppress interactive fuzzy selection prompts"`
 }
 
-// ToParams merges rf with optional positional args and parent flags into reportui.Params.
-func (rf ReportFlags) ToParams(args []string, parent *ReportFlags) reportui.Params {
-	var pName, pPrefix string
-	var pLimit int
-	var pYears []int
-	var pStdout, pNoAsk bool
-	if parent != nil {
-		pName = parent.Name
-		pLimit = parent.Limit
-		pYears = parent.Years
-		pStdout = parent.Stdout
-		pPrefix = parent.Prefix
-		pNoAsk = parent.NoAsk
-	}
+// ToParams converts rf and optional positional args into reportui.Params.
+func (rf ReportFlags) ToParams(args []string) reportui.Params {
 	firstArg := ""
 	if len(args) > 0 {
 		firstArg = args[0]
 	}
-	years := rf.Years
-	if len(years) == 0 {
-		years = pYears
-	}
 	return reportui.Params{
 		Params: models.Params{
-			Name:  cmp.Or(rf.Name, firstArg, pName),
-			Limit: cmp.Or(rf.Limit, pLimit),
-			Years: years,
+			Name:  cmp.Or(rf.Name, firstArg),
+			Limit: rf.Limit,
+			Years: rf.Years,
 		},
-		ToStdout:              rf.Stdout || pStdout,
-		PathPrefix:            cmp.Or(rf.Prefix, pPrefix),
-		SuppressInteractivity: rf.NoAsk || pNoAsk,
+		ToStdout:              rf.Stdout,
+		PathPrefix:            rf.Prefix,
+		SuppressInteractivity: rf.NoAsk,
 	}
 }
 
@@ -122,8 +105,7 @@ type ReportOpCmd struct {
 	ReportFlags
 	Args []string `narg:"rest"`
 
-	op        MinutesOperation
-	parentRpt *ReportFlags
+	op MinutesOperation
 }
 
 func (c *ReportOpCmd) Run(ctx context.Context) error {
@@ -135,28 +117,38 @@ func (c *ReportOpCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args, c.parentRpt))
+	return c.op.ReportDispatcher().Report(ctx, conn, c.ToParams(c.Args))
 }
 
-// BindReportOps populates op and parent flag pointers on every ReportOpCmd field
-// of parent using the field's cmd: tag.
-func BindReportOps(parent any, parentRpt *ReportFlags) {
-	v := reflect.ValueOf(parent)
-	if v.Kind() == reflect.Pointer {
-		v = v.Elem()
-	}
-	reportOpType := reflect.TypeFor[ReportOpCmd]()
-	t := v.Type()
-	for i := range t.NumField() {
-		f := t.Field(i)
-		if f.Type != reportOpType {
+// ReportSubcommands returns dynamic confl subcommand specs for every
+// registered reporter operation, preserving unique non-self CLI aliases.
+func ReportSubcommands() []confl.SubcommandSpec {
+	var specs []confl.SubcommandSpec
+	for op := range AllMinutesAppOps() {
+		reg := op.Registry()
+		if !reg.HasReporter() {
 			continue
 		}
-		name := f.Tag.Get("cmd")
-		op := NewMinutesAppOperation(name)
-		erc.InvariantOk(op.Ok() && op.Registry().HasReporter(), fmt.Sprintf("invalid report operation %q", name))
-		ptr := v.Field(i).Addr().Interface().(*ReportOpCmd)
-		ptr.op = op
-		ptr.parentRpt = parentRpt
+		seen := map[string]struct{}{reg.Command: {}}
+		var aliases []string
+		for _, a := range reg.Aliases {
+			a = strings.TrimSpace(a)
+			if a == "" {
+				continue
+			}
+			if _, dup := seen[a]; dup {
+				continue
+			}
+			seen[a] = struct{}{}
+			aliases = append(aliases, a)
+		}
+		opCopy := op
+		specs = append(specs, confl.SubcommandSpec{
+			Name:    reg.Command,
+			Help:    reg.Description,
+			Aliases: aliases,
+			Cmd:     &ReportOpCmd{op: opCopy},
+		})
 	}
+	return specs
 }

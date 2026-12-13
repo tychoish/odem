@@ -3,7 +3,6 @@ package ep
 import (
 	"bytes"
 	"context"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -23,43 +22,54 @@ func TestRootConflValidate(t *testing.T) {
 func TestReportAndFuzzyMatchDispatchRegistry(t *testing.T) {
 	t.Parallel()
 
-	expected := map[string]bool{}
+	expected := map[string]dispatch.MinutesOpRegistration{}
 	for op := range dispatch.AllMinutesAppOps() {
-		if op.Registry().HasReporter() {
-			expected[op.String()] = true
+		reg := op.Registry()
+		if reg.HasReporter() {
+			expected[reg.Command] = reg
 		}
 	}
 
 	for _, tc := range []struct {
 		name string
-		val  any
+		sc   confl.Subcommander
 	}{
-		{"FuzzyCmd", FuzzyCmd{}},
-		{"ReportCmd", ReportCmd{}},
+		{"FuzzyCmd", &FuzzyCmd{}},
+		{"ReportCmd", &ReportCmd{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			typ := reflect.TypeOf(tc.val)
-			reportOpType := reflect.TypeFor[dispatch.ReportOpCmd]()
+			specs := tc.sc.Subcommands()
 			seen := map[string]bool{}
-			for i := range typ.NumField() {
-				f := typ.Field(i)
-				if f.Type != reportOpType {
+			for _, spec := range specs {
+				reg, ok := expected[spec.Name]
+				if !ok {
+					t.Errorf("unexpected subcommand %q not in dispatch registry", spec.Name)
 					continue
 				}
-				cmdName := f.Tag.Get("cmd")
-				if cmdName == "" {
-					t.Errorf("field %s missing cmd tag", f.Name)
-					continue
+				if seen[spec.Name] {
+					t.Errorf("duplicate subcommand %q", spec.Name)
 				}
-				if !expected[cmdName] {
-					t.Errorf("unexpected ReportOpCmd %q not in dispatch registry", cmdName)
+				seen[spec.Name] = true
+				if spec.Help != reg.Description {
+					t.Errorf("%s Help = %q, want %q", spec.Name, spec.Help, reg.Description)
 				}
-				seen[cmdName] = true
+				if _, ok := spec.Cmd.(*dispatch.ReportOpCmd); !ok {
+					t.Errorf("%s Cmd = %T, want *dispatch.ReportOpCmd", spec.Name, spec.Cmd)
+				}
+				for _, wantAlias := range reg.Aliases {
+					wantAlias = strings.TrimSpace(wantAlias)
+					if wantAlias == "" || wantAlias == reg.Command {
+						continue
+					}
+					if !slices.Contains(spec.Aliases, wantAlias) {
+						t.Errorf("%s missing alias %q in %v", spec.Name, wantAlias, spec.Aliases)
+					}
+				}
 			}
 			for opName := range expected {
 				if !seen[opName] {
-					t.Errorf("%s missing ReportOpCmd for %q", tc.name, opName)
+					t.Errorf("%s missing SubcommandSpec for %q", tc.name, opName)
 				}
 			}
 		})
@@ -163,10 +173,31 @@ func TestCLIHelpAndAliases(t *testing.T) {
 		}
 	})
 
-	t.Run("report params merge parent and child flags", func(t *testing.T) {
-		parent := dispatch.ReportFlags{Stdout: true, Limit: 10, Years: []int{2022}}
-		child := dispatch.ReportFlags{Prefix: "/tmp/out", NoAsk: true}
-		p := child.ToParams([]string{"Bud Oliver"}, &parent)
+	t.Run("report and fuzzy dynamic subcommands and aliases", func(t *testing.T) {
+		for _, tc := range [][]string{
+			{"odem", "report", "--help"},
+			{"odem", "rpt", "leaderboard", "--help"},
+			{"odem", "fuzzy", "leaderboard", "--help"},
+		} {
+			var buf bytes.Buffer
+			if err := odemcli.Run(context.Background(), &RootCmd{}, tc, &buf); err != nil {
+				t.Fatalf("%v failed: %v", tc, err)
+			}
+			if tc[1] == "report" {
+				for _, want := range []string{"generate", "batch", "top-leaders (leaderboard)"} {
+					if !strings.Contains(buf.String(), want) {
+						t.Errorf("report help missing %q:\n%s", want, buf.String())
+					}
+				}
+			} else if !strings.Contains(buf.String(), "top-leaders") {
+				t.Errorf("expected top-leaders usage for %v:\n%s", tc, buf.String())
+			}
+		}
+	})
+
+	t.Run("report params convert flags and positional args", func(t *testing.T) {
+		flags := dispatch.ReportFlags{Stdout: true, Limit: 10, Years: []int{2022}, Prefix: "/tmp/out", NoAsk: true}
+		p := flags.ToParams([]string{"Bud Oliver"})
 		if p.Name != "Bud Oliver" {
 			t.Errorf("Name = %q, want Bud Oliver", p.Name)
 		}
