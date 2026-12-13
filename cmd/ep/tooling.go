@@ -3,6 +3,7 @@ package ep
 import (
 	"cmp"
 	"context"
+	"flag"
 
 	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
@@ -31,7 +32,7 @@ func (b *BuildCmd) CommandAliases() map[string]string {
 }
 
 func (b *BuildCmd) Run(_ context.Context) error {
-	return odemcli.ErrShowHelp
+	return flag.ErrHelp
 }
 
 type BuildOdemCmd struct{}
@@ -65,7 +66,7 @@ type ReleaseCmd struct {
 }
 
 func (r *ReleaseCmd) Run(_ context.Context) error {
-	return odemcli.ErrShowHelp
+	return flag.ErrHelp
 }
 
 type UploadCmd struct {
@@ -93,7 +94,7 @@ func (d *DeployCmd) CommandAliases() map[string]string {
 }
 
 func (d *DeployCmd) Run(_ context.Context) error {
-	return odemcli.ErrShowHelp
+	return flag.ErrHelp
 }
 
 type DeployBuildCmd struct {

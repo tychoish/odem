@@ -3,8 +3,11 @@ package odemcli_test
 import (
 	"bytes"
 	"context"
+	"flag"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tychoish/grip/level"
@@ -16,9 +19,16 @@ type testConfigRoot struct {
 	odemcli.ConfigFlags
 	Check testConfigLeaf `cmd:"check"`
 	Noop  testNoopLeaf   `cmd:"noop"`
+	Group testHelpGroup  `cmd:"group" help:"grouped commands"`
 }
 
-func (r *testConfigRoot) Run(context.Context) error { return nil }
+func (r *testConfigRoot) Run(context.Context) error { return flag.ErrHelp }
+
+type testHelpGroup struct {
+	Noop testNoopLeaf `cmd:"noop" help:"nested leaf"`
+}
+
+func (g *testHelpGroup) Run(context.Context) error { return flag.ErrHelp }
 
 type testConfigLeaf struct {
 	fn func(context.Context) error
@@ -50,7 +60,7 @@ func TestConfigOutsideRunReturnsError(t *testing.T) {
 }
 
 func TestConfigIsLazyWhenUnused(t *testing.T) {
-	// Not parallel: odemcli.Run mutates os.Args / flag.CommandLine until confl.ParseCommandArgs lands.
+	t.Parallel()
 	badConf := filepath.Join(t.TempDir(), "bad.yaml")
 	if err := os.WriteFile(badConf, []byte(":\n  [\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -67,7 +77,7 @@ func TestConfigIsLazyWhenUnused(t *testing.T) {
 }
 
 func TestConfigResolvesOnceAndAttachesContext(t *testing.T) {
-	// Not parallel: odemcli.Run mutates os.Args / flag.CommandLine until confl.ParseCommandArgs lands.
+	t.Parallel()
 	dir := t.TempDir()
 	confPath := filepath.Join(dir, "odem.yaml")
 	if err := os.WriteFile(confPath, []byte("services:\n  port: 4321\n"), 0o644); err != nil {
@@ -118,7 +128,7 @@ func TestConfigResolvesOnceAndAttachesContext(t *testing.T) {
 }
 
 func TestConfigPropagatesParseError(t *testing.T) {
-	// Not parallel: odemcli.Run mutates os.Args / flag.CommandLine until confl.ParseCommandArgs lands.
+	t.Parallel()
 	badConf := filepath.Join(t.TempDir(), "bad.yaml")
 	if err := os.WriteFile(badConf, []byte(":\n  [\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -137,5 +147,41 @@ func TestConfigPropagatesParseError(t *testing.T) {
 	err := odemcli.Run(context.Background(), root, []string{"odem", "-conf", badConf, "check"}, &buf)
 	if err == nil {
 		t.Fatal("expected parse error from invalid config file")
+	}
+}
+
+func TestRunHelpAndNoGlobalMutation(t *testing.T) {
+	t.Parallel()
+
+	origArgs := slices.Clone(os.Args)
+	origCL := flag.CommandLine
+
+	t.Run("help flag returns nil and writes usage", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		if err := odemcli.Run(context.Background(), &testConfigRoot{}, []string{"odem", "--help"}, &buf); err != nil {
+			t.Fatalf("Run --help failed: %v", err)
+		}
+		if !strings.Contains(buf.String(), "-conf") || !strings.Contains(buf.String(), "group") {
+			t.Errorf("unexpected --help output:\n%s", buf.String())
+		}
+	})
+
+	t.Run("bare group prints group usage and returns nil", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		if err := odemcli.Run(context.Background(), &testConfigRoot{}, []string{"odem", "group"}, &buf); err != nil {
+			t.Fatalf("Run group failed: %v", err)
+		}
+		if !strings.Contains(buf.String(), "odem group") || !strings.Contains(buf.String(), "noop") {
+			t.Errorf("unexpected group output:\n%s", buf.String())
+		}
+	})
+
+	if !slices.Equal(os.Args, origArgs) {
+		t.Fatalf("os.Args mutated: got %v, want %v", os.Args, origArgs)
+	}
+	if flag.CommandLine != origCL {
+		t.Fatal("flag.CommandLine was mutated")
 	}
 }

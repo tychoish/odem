@@ -2,12 +2,12 @@ package ep
 
 import (
 	"context"
+	"flag"
 	"io"
 	"os"
 
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/odem"
-	"github.com/tychoish/odem/pkg/odemcli"
 )
 
 type DocsCmd struct {
@@ -23,7 +23,7 @@ func (d *DocsCmd) CommandAliases() map[string]string {
 }
 
 func (d *DocsCmd) Run(context.Context) error {
-	return odemcli.ErrShowHelp
+	return flag.ErrHelp
 }
 
 type ReadmeCmd struct{}

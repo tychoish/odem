@@ -8,30 +8,17 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"reflect"
-	"strings"
+	"slices"
 	"sync"
 	"syscall"
-	"time"
 
 	"github.com/tychoish/fun/confl"
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/fun/srv"
-	"github.com/tychoish/fun/strut"
 	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/logger"
 	"github.com/tychoish/odem/pkg/release"
 )
-
-// ErrShowHelp may be returned by an intermediate command's Run method to
-// delegate to confl's built-in help subcommand for that command path.
-var ErrShowHelp = errors.New("show help")
-
-// Aliaser is optionally implemented by command structs that accept subcommand
-// name aliases (e.g. "tg" for "telegram").
-type Aliaser interface {
-	CommandAliases() map[string]string
-}
 
 type configCtxKey struct{}
 
@@ -97,19 +84,18 @@ func Main(root confl.Commander) {
 	}
 }
 
-// Run parses args against root (normalizing subcommand aliases and routing
-// -h/-help/--help on command groups to confl's built-in help subcommand) and
-// executes the selected Commander.
+// Run parses args against root using confl.ParseCommandArgs and executes the
+// selected Commander, writing usage output to out.
 func Run(ctx context.Context, root confl.Commander, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		args = []string{release.Name}
 	}
 
-	normArgs := make([]string, len(args))
-	copy(normArgs, args)
-	normArgs = preprocessArgs(root, normArgs)
-
-	cmd, err := parseWithArgs(root, normArgs, out)
+	fs := newFlagSet(args[0], out)
+	cmd, err := confl.ParseCommandArgs(fs, root, args[1:])
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -121,154 +107,20 @@ func Run(ctx context.Context, root confl.Commander, args []string, out io.Writer
 	ctx = withLazyConfig(ctx, root)
 
 	err = cmd.Run(ctx)
-	if errors.Is(err, ErrShowHelp) {
-		helpCmd, helpErr := parseWithArgs(root, append(normArgs, "help"), out)
-		if helpErr != nil {
-			return helpErr
+	if errors.Is(err, flag.ErrHelp) {
+		helpFS := newFlagSet(args[0], out)
+		helpArgs := append(slices.Clone(args[1:]), "--help")
+		_, helpErr := confl.ParseCommandArgs(helpFS, root, helpArgs)
+		if errors.Is(helpErr, flag.ErrHelp) {
+			return nil
 		}
-		return helpCmd.Run(ctx)
+		return helpErr
 	}
 	return err
 }
 
-func parseWithArgs(root confl.Commander, args []string, out io.Writer) (confl.Commander, error) {
-	origArgs := os.Args
-	origCL := flag.CommandLine
-	os.Args = args
-	flag.CommandLine = flag.NewFlagSet(args[0], flag.ContinueOnError)
-	flag.CommandLine.SetOutput(out)
-	defer func() {
-		os.Args = origArgs
-		flag.CommandLine = origCL
-	}()
-
-	return confl.ParseCommand(root)
-}
-
-var timeTimeType = reflect.TypeFor[time.Time]()
-
-// preprocessArgs walks args[1:] from root, rewriting any subcommand aliases in
-// place and translating -h/-help/--help on commands that have subcommands into
-// confl's built-in "help" subcommand.
-func preprocessArgs(root any, args []string) []string {
-	v := reflect.ValueOf(root)
-	if v.Kind() == reflect.Pointer {
-		v = v.Elem()
-	}
-	cutAt := walkArgs(v, args[1:])
-	if cutAt >= 0 {
-		return args[:1+cutAt]
-	}
-	return args
-}
-
-// walkArgs returns a positive slice length if a help flag was rewritten to
-// "help" (and trailing tokens should be truncated at that point), or -1.
-func walkArgs(v reflect.Value, args []string) int {
-	if v.Kind() != reflect.Struct {
-		return -1
-	}
-
-	flags := map[string]bool{}
-	collectFlagsMeta(v, "", flags)
-
-	cmds := map[string]reflect.Value{}
-	t := v.Type()
-	for i := range t.NumField() {
-		f := t.Field(i)
-		if name := f.Tag.Get("cmd"); name != "" && f.IsExported() {
-			cmds[name] = v.Field(i)
-		}
-	}
-
-	var aliases map[string]string
-	if v.CanAddr() {
-		if a, ok := v.Addr().Interface().(Aliaser); ok {
-			aliases = a.CommandAliases()
-		}
-	}
-
-	for i := 0; i < len(args); i++ {
-		tok := args[i]
-		if tok == "--" {
-			return -1
-		}
-		if len(tok) > 1 && tok[0] == '-' {
-			stripped := strings.TrimPrefix(strings.TrimPrefix(tok, "-"), "-")
-			name, _, hasEq := strings.Cut(stripped, "=")
-			if len(cmds) > 0 && (name == "h" || name == "help") {
-				args[i] = "help"
-				return i + 1
-			}
-			if isBool, known := flags[name]; known && !isBool && !hasEq && i+1 < len(args) {
-				i++
-			}
-			continue
-		}
-
-		if len(cmds) == 0 {
-			return -1
-		}
-		if canonical, ok := aliases[tok]; ok {
-			args[i] = canonical
-			tok = canonical
-		}
-		sub, ok := cmds[tok]
-		if !ok {
-			return -1
-		}
-		if n := walkArgs(sub, args[i+1:]); n >= 0 {
-			return i + 1 + n
-		}
-		return -1
-	}
-
-	return -1
-}
-
-func collectFlagsMeta(v reflect.Value, prefix string, out map[string]bool) {
-	t := v.Type()
-	for i := range t.NumField() {
-		f := t.Field(i)
-		fv := v.Field(i)
-		if f.Tag.Get("cmd") != "" {
-			continue
-		}
-		if fv.Kind() == reflect.Struct && fv.Type() != timeTimeType {
-			if _, ok := fv.Addr().Interface().(flag.Value); !ok {
-				nextPrefix := prefix
-				if ns := f.Tag.Get("flag"); ns != "" && !f.Anonymous && f.IsExported() {
-					nextPrefix = strut.JOIN.WithConcat().Strings(prefix, ns, ".")
-				}
-				collectFlagsMeta(fv, nextPrefix, out)
-				continue
-			}
-		}
-		name := f.Tag.Get("flag")
-		if name == "" || !f.IsExported() {
-			continue
-		}
-		isBool := fv.Kind() == reflect.Bool
-		fullName := strut.JOIN.WithConcat().Strings(prefix, name)
-		if isBool && isTrueDefault(f.Tag.Get("default")) {
-			out[strut.JOIN.WithDash().Strings("no", fullName)] = true
-			if s := f.Tag.Get("short"); s != "" {
-				out[strut.JOIN.WithDash().Strings("no", s)] = true
-			}
-			continue
-		}
-		out[fullName] = isBool
-		if s := f.Tag.Get("short"); s != "" {
-			out[s] = isBool
-		}
-	}
-}
-
-func isTrueDefault(d string) bool {
-	switch strings.ToLower(d) {
-	case "true", "t", "yes", "y", "1":
-		return true
-	default:
-		return false
-	}
+func newFlagSet(name string, out io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(out)
+	return fs
 }

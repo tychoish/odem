@@ -4,6 +4,7 @@ package ep
 
 import (
 	"context"
+	"flag"
 
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/odemcli"
@@ -41,7 +42,7 @@ func (r *RootCmd) CommandAliases() map[string]string {
 }
 
 func (r *RootCmd) Run(_ context.Context) error {
-	return odemcli.ErrShowHelp
+	return flag.ErrHelp
 }
 
 // BindReportOps wires ReportOpCmd fields until ep-report-dispatch switches
