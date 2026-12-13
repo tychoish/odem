@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/tychoish/fun/dt"
-	"github.com/tychoish/fun/stw"
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/models"
 )
@@ -87,7 +86,7 @@ func TestSnapshot_MidCollection(t *testing.T) {
 	b := makeTestBot()
 
 	op := dispatch.MinutesAppOpLeaderMostLed
-	b.queryState.op = stw.Ptr(op)
+	b.queryState.op = new(op)
 	entry := op.Registry()
 	b.queryState.entry = &entry
 	b.queryState.inProgress = true
@@ -132,7 +131,7 @@ func TestSnapshot_AwaitingInput(t *testing.T) {
 	b := makeTestBot()
 
 	op := dispatch.MinutesAppOpLeaderMostLed
-	b.queryState.op = stw.Ptr(op)
+	b.queryState.op = new(op)
 	entry := op.Registry()
 	b.queryState.entry = &entry
 	b.queryState.inProgress = true
@@ -201,8 +200,7 @@ func TestSnapshot_SatisfiedSetPreserved(t *testing.T) {
 	b.queryState.has = &dt.Set[dispatch.MinutesAppQueryType]{}
 	b.queryState.has.Add(dispatch.MinutesAppQueryTypeLeader)
 	b.queryState.has.Add(dispatch.MinutesAppQueryTypeYear)
-	op := dispatch.MinutesAppOpLeaderMostLed
-	b.queryState.op = stw.Ptr(op)
+	b.queryState.op = new(dispatch.MinutesAppOpLeaderMostLed)
 	b.queryState.inProgress = true
 
 	b2 := roundTrip(t, b)
@@ -255,8 +253,7 @@ func TestStateFromID_UnknownID_ReturnsNonNil(t *testing.T) {
 func TestRestore_NilSnapshot_ResetsToIdle(t *testing.T) {
 	b := makeTestBot()
 	// Set non-idle state to verify it gets reset.
-	op := dispatch.MinutesAppOpLeaderMostLed
-	b.queryState.op = stw.Ptr(op)
+	b.queryState.op = new(dispatch.MinutesAppOpLeaderMostLed)
 	b.queryState.inProgress = true
 	b.currentStateID = StateIDDiscoverNext
 
