@@ -82,9 +82,21 @@ func TestCLIHelpAndAliases(t *testing.T) {
 		if err := odemcli.Run(context.Background(), &RootCmd{}, []string{"odem"}, &buf); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		for _, want := range []string{"setup", "report", "fuzzy", "build", "version"} {
+		for _, want := range []string{"setup", "report", "fuzzy", "build", "version", "miniapp"} {
 			if !strings.Contains(buf.String(), want) {
 				t.Errorf("root help missing %q:\n%s", want, buf.String())
+			}
+		}
+	})
+
+	t.Run("miniapp --help via alias ma", func(t *testing.T) {
+		var buf bytes.Buffer
+		if err := odemcli.Run(context.Background(), &RootCmd{}, []string{"odem", "ma", "--help"}, &buf); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, want := range []string{"listen", "base-url", "auth-ttl", "dev", "local-assets", "htmx-cdn-url"} {
+			if !strings.Contains(buf.String(), want) {
+				t.Errorf("miniapp --help missing %q:\n%s", want, buf.String())
 			}
 		}
 	})
