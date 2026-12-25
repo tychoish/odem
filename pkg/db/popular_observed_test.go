@@ -14,7 +14,11 @@ func TestPopularAsObservedFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	database.SetMaxOpenConns(1)
-	t.Cleanup(func() { database.Close() })
+	t.Cleanup(func() {
+		if err := database.Close(); err != nil {
+			t.Errorf("close database: %v", err)
+		}
+	})
 	const fixture = `
 CREATE TABLE leaders (id INTEGER PRIMARY KEY, name TEXT);
 CREATE TABLE leader_name_aliases (alias TEXT, name TEXT, leader_id INTEGER);
@@ -63,7 +67,11 @@ INSERT INTO leader_song_attendance VALUES (1, 1, 10), (1, 2, 30), (1, 3, 999), (
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer rows.Close()
+		defer func() {
+			if err := rows.Close(); err != nil {
+				t.Errorf("close rows: %v", err)
+			}
+		}()
 		indexed := false
 		for rows.Next() {
 			var id, parent, unused int
