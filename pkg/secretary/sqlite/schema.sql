@@ -25,9 +25,7 @@ CREATE TABLE IF NOT EXISTS singing_events (
     UNIQUE(singing_id, sequence_number)
 );
 
-CREATE INDEX IF NOT EXISTS idx_singing_stream
-    ON singing_events(singing_id, sequence_number);
+CREATE INDEX IF NOT EXISTS idx_singing_stream ON singing_events(singing_id, sequence_number);
 
-CREATE INDEX IF NOT EXISTS idx_singing_amends
-    ON singing_events(singing_id, amends_sequence)
+CREATE INDEX IF NOT EXISTS idx_singing_amends ON singing_events(singing_id, amends_sequence)
     WHERE amends_sequence IS NOT NULL;

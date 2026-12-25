@@ -197,7 +197,7 @@ func Fold(events []Event) (*Projection, error) {
 			if err := json.Unmarshal(payload, &p); err != nil {
 				return nil, fmt.Errorf("secretary: fold metadata_set seq %d: %w", ev.SequenceNumber, err)
 			}
-			applyMetadata(proj, p)
+			proj.applyMetadata(p)
 
 		case EventLessonRecorded:
 			var p LessonPayload
@@ -404,7 +404,7 @@ func defaultSessionName(class Classification) string {
 	return "Main"
 }
 
-func applyMetadata(proj *Projection, p MetadataPayload) {
+func (proj *Projection) applyMetadata(p MetadataPayload) {
 	if p.Title != "" {
 		proj.Singing.Title = p.Title
 	}

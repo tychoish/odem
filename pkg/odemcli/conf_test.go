@@ -30,8 +30,8 @@ func TestResolveConfigSecretaryDefaults(t *testing.T) {
 		if strings.HasPrefix(conf.Secretary.DBPath, "~") {
 			t.Errorf("Secretary.DBPath should be expanded, got %q", conf.Secretary.DBPath)
 		}
-		if conf.Secretary.DefaultBook != "Denson 1991" {
-			t.Errorf("Secretary.DefaultBook = %q, want %q", conf.Secretary.DefaultBook, "Denson 1991")
+		if conf.Secretary.DefaultBook != "Denson 2025" {
+			t.Errorf("Secretary.DefaultBook = %q, want %q", conf.Secretary.DefaultBook, "Denson 2025")
 		}
 	})
 

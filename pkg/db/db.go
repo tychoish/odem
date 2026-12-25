@@ -1003,8 +1003,3 @@ AND bsj.song_id NOT IN (
 ORDER BY count DESC`
 	return dbx.Query[models.LeaderSongRank](ctx, conn.db.QueryContext, query, name, name)
 }
-
-// QueryContext executes a read-only SQL query against the minutes database.
-func (conn *Connection) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return conn.db.QueryContext(ctx, query, args...)
-}

@@ -1,4 +1,4 @@
-package secretary
+package sqlite
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tychoish/dbx"
+	"github.com/tychoish/odem/pkg/secretary/model"
 	"strings"
 	"time"
 )
@@ -75,8 +77,9 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var classStr string
-	if err := tx.QueryRowContext(ctx, `SELECT classification FROM singings WHERE id = ?`, singingID).Scan(&classStr); err != nil {
+	query, args := dbx.SQL("SELECT classification FROM singings WHERE id = %?", singingID)
+	classStr, err := dbx.QueryRow[string](ctx, tx.QueryContext, query, args...)
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("%w: %s", ErrSingingNotFound, singingID)
 		}
@@ -191,50 +194,55 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		return nil, nil, fmt.Errorf("singing_created can only be written via CreateSinging")
 
 	case EventSessionStarted:
-		var p SessionStartedPayload
-		if err := json.Unmarshal(in.Payload, &p); err != nil {
+		decoded, err := model.DecodeEvent[SessionStartedPayload](Event{Type: in.Type, Payload: in.Payload})
+		if err != nil {
 			return nil, nil, fmt.Errorf("decode session_started: %w", err)
 		}
+		p := decoded.Data
 		if strings.TrimSpace(p.Name) == "" {
 			return nil, nil, fmt.Errorf("session_started requires name")
 		}
 		return in.Payload, nil, nil
 
 	case EventLessonRecorded:
-		var p LessonPayload
-		if err := json.Unmarshal(in.Payload, &p); err != nil {
+		decoded, err := model.DecodeEvent[LessonPayload](Event{Type: in.Type, Payload: in.Payload})
+		if err != nil {
 			return nil, nil, fmt.Errorf("decode lesson_recorded: %w", err)
 		}
+		p := decoded.Data
 		if err := validateLessonPayload(p); err != nil {
 			return nil, nil, err
 		}
 		return in.Payload, nil, nil
 
 	case EventBreakRecorded:
-		var p BreakPayload
-		if err := json.Unmarshal(in.Payload, &p); err != nil {
+		decoded, err := model.DecodeEvent[BreakPayload](Event{Type: in.Type, Payload: in.Payload})
+		if err != nil {
 			return nil, nil, fmt.Errorf("decode break_recorded: %w", err)
 		}
+		p := decoded.Data
 		if err := p.Kind.Validate(); err != nil {
 			return nil, nil, err
 		}
 		return in.Payload, nil, nil
 
 	case EventMetadataSet:
-		var p MetadataPayload
-		if err := json.Unmarshal(in.Payload, &p); err != nil {
+		decoded, err := model.DecodeEvent[MetadataPayload](Event{Type: in.Type, Payload: in.Payload})
+		if err != nil {
 			return nil, nil, fmt.Errorf("decode metadata_set: %w", err)
 		}
+		p := decoded.Data
 		if err := ValidateMetadata(class, p); err != nil {
 			return nil, nil, err
 		}
 		return in.Payload, nil, nil
 
 	case EventNoteAdded:
-		var p NotePayload
-		if err := json.Unmarshal(in.Payload, &p); err != nil {
+		decoded, err := model.DecodeEvent[NotePayload](Event{Type: in.Type, Payload: in.Payload})
+		if err != nil {
 			return nil, nil, fmt.Errorf("decode note_added: %w", err)
 		}
+		p := decoded.Data
 		if strings.TrimSpace(p.Text) == "" {
 			return nil, nil, fmt.Errorf("note_added requires text")
 		}
@@ -277,15 +285,13 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		if rp.TargetType == "" {
 			rp.TargetType = targetType
 		}
-		normPayload, err := json.Marshal(rp)
-		if err != nil {
-			return nil, nil, fmt.Errorf("marshal normalized redline: %w", err)
-		}
-		return normPayload, &target, nil
+		// Keep the original payload bytes. The resolved target is stored in
+		// amends_sequence, and Fold uses that column when replaying redlines.
+		return in.Payload, &target, nil
 
 	case EventSingingFinalized:
-		var p FinalizedPayload
-		if err := json.Unmarshal(in.Payload, &p); err != nil {
+		_, err := model.DecodeEvent[FinalizedPayload](Event{Type: in.Type, Payload: in.Payload})
+		if err != nil {
 			return nil, nil, fmt.Errorf("decode singing_finalized: %w", err)
 		}
 		return in.Payload, nil, nil
@@ -306,23 +312,17 @@ func validateLessonPayload(p LessonPayload) error {
 }
 
 func loadEventTypesTx(ctx context.Context, tx *sql.Tx, singingID string) (map[int64]EventType, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT sequence_number, type FROM singing_events WHERE singing_id = ?`, singingID)
-	if err != nil {
-		return nil, fmt.Errorf("secretary: load event types: %w", err)
+	query, args := dbx.SQL("SELECT sequence_number, type FROM singing_events WHERE singing_id = %?", singingID)
+	type eventTypeRow struct {
+		Sequence int64     `dbx:"sequence_number"`
+		Type     EventType `dbx:"type"`
 	}
-	defer func() { _ = rows.Close() }()
-
 	out := make(map[int64]EventType)
-	for rows.Next() {
-		var seq int64
-		var t string
-		if err := rows.Scan(&seq, &t); err != nil {
-			return nil, fmt.Errorf("secretary: scan event type: %w", err)
+	for row, err := range dbx.Query[eventTypeRow](ctx, tx.QueryContext, query, args...) {
+		if err != nil {
+			return nil, fmt.Errorf("secretary: load event types: %w", err)
 		}
-		out[seq] = EventType(t)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("secretary: iterate event types: %w", err)
+		out[row.Sequence] = row.Type
 	}
 	return out, nil
 }

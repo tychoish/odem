@@ -157,6 +157,9 @@ func odemTempDBMtime() time.Time {
 	return stat.ModTime()
 }
 
-func getDBpath() string             { return dbpath }
+func getDBpath() string { return Path() }
+
+// Path returns the minutes database path under the system temporary directory.
+func Path() string                  { return filepath.Join(os.TempDir(), dbname) }
 func pwd() string                   { v, _ := os.Getwd(); return v }
 func lookInPath(name string) string { v, _ := exec.LookPath(name); return v }

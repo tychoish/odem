@@ -3,6 +3,7 @@ package secretary
 import (
 	"context"
 	"fmt"
+	"iter"
 	"maps"
 	"slices"
 	"strconv"
@@ -318,26 +319,22 @@ func splitSemicolonList(raw string) []string {
 	return out
 }
 
-func stringRowsToAny(rows [][]string) [][]any {
-	out := make([][]any, len(rows))
-	for i, r := range rows {
-		ar := make([]any, len(r))
-		for j, v := range r {
-			ar[j] = v
+func mapRows[A, B any](rows [][]A, convert func(A) B) iter.Seq[[]B] {
+	return func(yield func([]B) bool) {
+		for _, row := range rows {
+			out := make([]B, len(row))
+			for i, value := range row {
+				out[i] = convert(value)
+			}
+			if !yield(out) {
+				return
+			}
 		}
-		out[i] = ar
 	}
-	return out
 }
-
+func stringRowsToAny(rows [][]string) [][]any {
+	return slices.Collect(mapRows(rows, func(s string) any { return s }))
+}
 func anyRowsToStrings(rows [][]any) [][]string {
-	out := make([][]string, len(rows))
-	for i, r := range rows {
-		sr := make([]string, len(r))
-		for j, v := range r {
-			sr[j] = fmt.Sprint(v)
-		}
-		out[i] = sr
-	}
-	return out
+	return slices.Collect(mapRows(rows, func(v any) string { return fmt.Sprint(v) }))
 }

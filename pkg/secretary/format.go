@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"github.com/tychoish/fun/strut"
 	"maps"
 	"slices"
 	"strings"
@@ -166,7 +167,7 @@ func FormatMinutesText(proj *Projection) (string, error) {
 		fmt.Fprintf(&b, "Next Singing: %s.\n", proj.NextYearDate)
 	}
 
-	return strings.TrimRight(b.String(), "\n") + "\n", nil
+	return strut.JOIN.WithConcat().Strings(strings.TrimRight(b.String(), "\n"), "\n"), nil
 }
 
 // BuildSubmissionBundle builds a structured submission manifest combining
@@ -235,23 +236,23 @@ func formatLessonLine(l LessonPayload, defaultBook string) string {
 	if len(l.CoLeaders) > 0 {
 		all := append([]string{l.Leader}, l.CoLeaders...)
 		if len(all) == 2 {
-			leader = all[0] + " and " + all[1]
+			leader = strut.JOIN.With(" and ").Strings(all[0], all[1])
 		} else {
-			leader = strings.Join(all[:len(all)-1], ", ") + ", and " + all[len(all)-1]
+			leader = strut.JOIN.With(", and ").Strings(strings.Join(all[:len(all)-1], ", "), all[len(all)-1])
 		}
 	}
 	ref := cmp.Or(l.Page, l.SongTitle)
 	if l.Book != "" && defaultBook != "" && !strings.EqualFold(l.Book, defaultBook) {
-		ref += " (" + l.Book + ")"
+		ref += strut.JOIN.WithConcat().Strings(" (", l.Book, ")")
 	}
 	line := fmt.Sprintf("%s, %s", leader, ref)
 	if l.InMemory != "" {
 		line += fmt.Sprintf(" (in memory of %s)", l.InMemory)
 	}
 	if l.Notes != "" {
-		line += " [" + l.Notes + "]"
+		line += strut.JOIN.WithConcat().Strings(" [", l.Notes, "]")
 	}
-	return line + "."
+	return strut.JOIN.WithConcat().Strings(line, ".")
 }
 
 func formatBreakLine(br BreakPayload) string {
@@ -274,12 +275,12 @@ func formatBreakLine(br BreakPayload) string {
 	}
 	line := strings.ToUpper(label)
 	if br.Leader != "" {
-		line += " - " + br.Leader
+		line += strut.JOIN.WithConcat().Strings(" - ", br.Leader)
 	}
 	if br.Notes != "" {
-		line += " (" + br.Notes + ")"
+		line += strut.JOIN.WithConcat().Strings(" (", br.Notes, ")")
 	}
-	return line + "."
+	return strut.JOIN.WithConcat().Strings(line, ".")
 }
 
 func orderedOfficerKeys(officers map[string]string) []string {
@@ -314,7 +315,7 @@ func formatSingingDates(start, end string) string {
 	s, err := time.Parse(time.DateOnly, start)
 	if err != nil {
 		if end != "" && end != start {
-			return start + " - " + end
+			return strut.JOIN.With(" - ").Strings(start, end)
 		}
 		return start
 	}
@@ -323,7 +324,7 @@ func formatSingingDates(start, end string) string {
 	}
 	e, err := time.Parse(time.DateOnly, end)
 	if err != nil {
-		return start + " - " + end
+		return strut.JOIN.With(" - ").Strings(start, end)
 	}
 	if s.Year() == e.Year() && s.Month() == e.Month() {
 		return fmt.Sprintf("%s %d-%d, %d", s.Format("January"), s.Day(), e.Day(), s.Year())

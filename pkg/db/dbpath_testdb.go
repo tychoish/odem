@@ -2,4 +2,4 @@
 
 package db
 
-const dbpath = "/tmp/minutes-test.db"
+const dbname = "minutes-test.db"
