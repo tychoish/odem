@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/goccy/go-yaml"
 	"github.com/tychoish/fun/erc"
@@ -66,6 +67,17 @@ type Configuration struct {
 		RemoteMCP bool
 		Hostname  string
 	} `bson:"-" json:"-" yaml:"-"`
+	Miniapp struct {
+		Enabled     bool          `bson:"enabled" json:"enabled" yaml:"enabled"`
+		BaseURL     string        `bson:"base_url" json:"base_url" yaml:"base_url"`
+		ListenAddr  string        `bson:"listen_addr" json:"listen_addr" yaml:"listen_addr"`
+		AuthTTL     time.Duration `bson:"auth_ttl" json:"auth_ttl" yaml:"auth_ttl"`
+		DevMode     bool          `bson:"dev_mode" json:"dev_mode" yaml:"dev_mode"`
+		DevUserID   int64         `bson:"dev_user_id" json:"dev_user_id" yaml:"dev_user_id"`
+		DevUsername string        `bson:"dev_username" json:"dev_username" yaml:"dev_username"`
+		HTMXCDNURL  string        `bson:"htmx_cdn_url" json:"htmx_cdn_url" yaml:"htmx_cdn_url"`
+		LocalAssets bool          `bson:"local_assets" json:"local_assets" yaml:"local_assets"`
+	} `bson:"miniapp" json:"miniapp" yaml:"miniapp"`
 }
 
 func ReadConfiguration(paths ...string) (_ *Configuration, err error) {

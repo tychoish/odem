@@ -1,0 +1,25 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{if .Title}}{{.Title}} — {{end}}Odem</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/static/miniapp/miniapp.css">
+  <script src="{{.HTMXURL}}" defer></script>
+  <script src="/static/miniapp/miniapp.js" defer></script>
+</head>
+<body>
+  <header class="ma-header">
+    <div>
+      <h1 class="ma-header-title">{{if .Title}}{{.Title}}{{else}}Odem{{end}}</h1>
+      {{if .User}}<p class="ma-header-sub">{{if .User.Username}}@{{.User.Username}}{{else}}{{.User.FirstName}}{{end}}</p>{{end}}
+    </div>
+    {{if .BasePath}}<a class="ma-badge" href="{{.BasePath}}">Home</a>{{end}}
+  </header>
+  <main id="app-content" class="ma-main">
+    {{template "content" .Data}}
+  </main>
+</body>
+</html>
+{{end}}

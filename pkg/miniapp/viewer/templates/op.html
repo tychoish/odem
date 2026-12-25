@@ -1,0 +1,154 @@
+{{define "content"}}
+<section class="ma-card">
+  <div class="ma-row" style="justify-content: space-between;">
+    <h2 class="ma-card-title">{{.Op.Command}}</h2>
+    <a class="ma-badge" href="/app/viewer/">All Ops</a>
+  </div>
+  <p class="ma-card-meta">{{.Op.Description}}</p>
+</section>
+
+<section class="ma-card">
+  <form
+    class="ma-form"
+    method="get"
+    action="/app/viewer/op/{{.Op.Command}}/run"
+    hx-get="/app/viewer/op/{{.Op.Command}}/run"
+    hx-target="#results"
+    hx-swap="outerHTML"
+    hx-indicator="#run-loading"
+    hx-disabled-elt="find button[type=submit]">
+
+    {{if .Op.NeedsLeader}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-name">Leader</label>
+      <input
+        id="input-name"
+        class="ma-input"
+        type="text"
+        name="name"
+        value="{{.Name}}"
+        placeholder="Start typing a singer name..."
+        autocomplete="off"
+        hx-get="/app/viewer/search/leaders?target=input-name"
+        hx-trigger="keyup changed delay:250ms"
+        hx-target="#leader-suggestions"
+        hx-swap="outerHTML">
+      <div id="leader-suggestions" class="ma-suggestions"></div>
+    </div>
+    {{end}}
+
+    {{if .Op.NeedsSinging}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-name">Singing</label>
+      <input
+        id="input-name"
+        class="ma-input"
+        type="text"
+        name="name"
+        value="{{.Name}}"
+        placeholder="Start typing a singing name..."
+        autocomplete="off"
+        hx-get="/app/viewer/search/singings?target=input-name"
+        hx-trigger="keyup changed delay:250ms"
+        hx-target="#singing-suggestions"
+        hx-swap="outerHTML">
+      <div id="singing-suggestions" class="ma-suggestions"></div>
+    </div>
+    {{end}}
+
+    {{if .Op.NeedsSong}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-song">Song (page number)</label>
+      <input
+        id="input-song"
+        class="ma-input"
+        type="text"
+        name="song"
+        value="{{.Song}}"
+        placeholder="e.g. 32t, 475, or search by title..."
+        autocomplete="off"
+        hx-get="/app/viewer/search/songs?target=input-song"
+        hx-trigger="keyup changed delay:250ms"
+        hx-target="#song-suggestions"
+        hx-swap="outerHTML">
+      <div id="song-suggestions" class="ma-suggestions"></div>
+    </div>
+    {{end}}
+
+    {{if .Op.NeedsKey}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-key">Key</label>
+      <select id="input-key" class="ma-select" name="name">
+        <option value="">Select a musical key…</option>
+        {{$cur := .Name}}
+        {{range .Keys}}
+        <option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>
+        {{end}}
+      </select>
+    </div>
+    {{end}}
+
+    {{if .Op.NeedsLocal}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-local">Locality</label>
+      <select id="input-local" class="ma-select" name="name">
+        <option value="">Select a locality…</option>
+        {{$cur := .Name}}
+        {{range .Localities}}
+        <option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>
+        {{end}}
+      </select>
+    </div>
+    {{end}}
+
+    {{if .Op.NeedsWord}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-word">Word or Phrase</label>
+      <input
+        id="input-word"
+        class="ma-input"
+        type="text"
+        name="name"
+        value="{{.Name}}"
+        placeholder="e.g. canaan, pilgrim, shore">
+    </div>
+    {{end}}
+
+    {{if .Op.NeedsYear}}
+    <div class="ma-field">
+      <label class="ma-label" for="input-years">Year(s)</label>
+      <input
+        id="input-years"
+        class="ma-input"
+        type="text"
+        name="years"
+        value="{{.Years}}"
+        placeholder="e.g. 2023 or 2022,2023 (-2020 excludes)">
+    </div>
+    {{end}}
+
+    <div class="ma-field">
+      <label class="ma-label" for="input-limit">Limit</label>
+      <input
+        id="input-limit"
+        class="ma-input"
+        type="number"
+        name="limit"
+        min="1"
+        max="100"
+        value="{{.Limit}}">
+    </div>
+
+    <div class="ma-row">
+      <button class="ma-button" type="submit">Run Query</button>
+      <span id="run-loading" class="htmx-indicator">Loading results…</span>
+    </div>
+  </form>
+</section>
+
+{{if .Result}}
+  {{template "results" .Result}}
+{{else}}
+  <div id="results" class="ma-empty">Submit the form to run <strong>{{.Op.Command}}</strong>.</div>
+{{end}}
+{{end}}

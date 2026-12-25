@@ -93,6 +93,8 @@ func (b *bot) dispatchMessage(msg string) (next stateFn) {
 		b.sendPlain("Hi! I'm the minutes app, in chat form... Just send me a message with any of these operations to start! (Or say `menu` to select from a button.)")
 		b.sendMarkdown(renderCommands().Resolve())
 		return b.handleMessage
+	case isOrContainsCmd(msg, "apps", "miniapps", "miniapp", "webapp"):
+		return b.sendMiniappsMenu()
 	case isOrContainsCmd(msg, "keyboard", "menu"):
 		return b.keyboardMinutesAppQueries()
 	case b.queryState.inProgress:

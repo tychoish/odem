@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tychoish/grip/level"
 	"github.com/tychoish/odem"
@@ -183,5 +184,26 @@ func TestRunHelpAndNoGlobalMutation(t *testing.T) {
 	}
 	if flag.CommandLine != origCL {
 		t.Fatal("flag.CommandLine was mutated")
+	}
+}
+
+func TestResolveConfigMiniappDefaults(t *testing.T) {
+	t.Parallel()
+	confPath := filepath.Join(t.TempDir(), "empty.yaml")
+	if err := os.WriteFile(confPath, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	conf, err := odemcli.ResolveConfig(odemcli.ConfigFlags{Conf: confPath})
+	if err != nil {
+		t.Fatalf("ResolveConfig failed: %v", err)
+	}
+	if conf.Miniapp.ListenAddr != "127.0.0.1:8443" {
+		t.Errorf("Miniapp.ListenAddr = %q, want 127.0.0.1:8443", conf.Miniapp.ListenAddr)
+	}
+	if conf.Miniapp.AuthTTL != 24*time.Hour {
+		t.Errorf("Miniapp.AuthTTL = %v, want 24h", conf.Miniapp.AuthTTL)
+	}
+	if conf.Miniapp.HTMXCDNURL != "https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" {
+		t.Errorf("Miniapp.HTMXCDNURL = %q", conf.Miniapp.HTMXCDNURL)
 	}
 }
