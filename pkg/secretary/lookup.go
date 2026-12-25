@@ -94,7 +94,7 @@ func (l *Lookup) ResolveSong(ctx context.Context, book, page string) (SongMatch,
 	if err != nil {
 		return SongMatch{}, false, fmt.Errorf("secretary: resolve song %q/%q: %w", book, page, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
@@ -140,7 +140,7 @@ func (l *Lookup) SearchSongs(ctx context.Context, query string, limit int) ([]So
 	if err != nil {
 		return nil, fmt.Errorf("secretary: search songs %q: %w", query, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var out []SongMatch
 	for rows.Next() {
@@ -177,7 +177,7 @@ func (l *Lookup) ResolveLeader(ctx context.Context, name string) (LeaderMatch, b
 	if err != nil {
 		return LeaderMatch{}, false, fmt.Errorf("secretary: resolve leader %q: %w", name, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	if rows.Next() {
 		var m LeaderMatch
@@ -203,7 +203,7 @@ func (l *Lookup) ResolveLeader(ctx context.Context, name string) (LeaderMatch, b
 	if err != nil {
 		return LeaderMatch{}, false, fmt.Errorf("secretary: resolve leader alias %q: %w", name, err)
 	}
-	defer arows.Close()
+	defer func() { _ = arows.Close() }()
 
 	if !arows.Next() {
 		if err := arows.Err(); err != nil {
@@ -247,7 +247,7 @@ func (l *Lookup) SearchLeaders(ctx context.Context, query string, limit int) ([]
 	if err != nil {
 		return nil, fmt.Errorf("secretary: search leaders %q: %w", query, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var out []LeaderMatch
 	for rows.Next() {

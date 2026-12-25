@@ -44,7 +44,7 @@ func (s *Store) ListEvents(ctx context.Context, singingID string) ([]Event, erro
 	if err != nil {
 		return nil, fmt.Errorf("secretary: list events for %q: %w", singingID, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var events []Event
 	for rows.Next() {
@@ -310,7 +310,7 @@ func loadEventTypesTx(ctx context.Context, tx *sql.Tx, singingID string) (map[in
 	if err != nil {
 		return nil, fmt.Errorf("secretary: load event types: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	out := make(map[int64]EventType)
 	for rows.Next() {

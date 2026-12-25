@@ -62,7 +62,7 @@ func (c *SecretaryNewCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	sg, err := st.CreateSinging(ctx, secretary.Singing{
 		ID:             c.ID,
@@ -80,7 +80,9 @@ func (c *SecretaryNewCmd) Run(ctx context.Context) error {
 	if c.JSON {
 		return writeJSON(os.Stdout, sg)
 	}
-	fmt.Fprintf(os.Stdout, "%s\t%s\t%s\t%s\n", sg.ID, sg.Classification, sg.StartDate, sg.Title)
+	if _, err := fmt.Fprintf(os.Stdout, "%s\t%s\t%s\t%s\n", sg.ID, sg.Classification, sg.StartDate, sg.Title); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -94,7 +96,7 @@ func (c *SecretaryListCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	list, err := st.ListSingings(ctx)
 	if err != nil {
@@ -104,7 +106,9 @@ func (c *SecretaryListCmd) Run(ctx context.Context) error {
 		return writeJSON(os.Stdout, list)
 	}
 	for _, sg := range list {
-		fmt.Fprintf(os.Stdout, "%s\t%s\t%s\t%s\n", sg.ID, sg.Classification, sg.StartDate, sg.Title)
+		if _, err := fmt.Fprintf(os.Stdout, "%s\t%s\t%s\t%s\n", sg.ID, sg.Classification, sg.StartDate, sg.Title); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -143,7 +147,7 @@ func (c *SecretaryLogCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	sg, err := st.GetSinging(ctx, c.Singing)
 	if err != nil {
@@ -254,7 +258,9 @@ func (c *SecretaryLogCmd) Run(ctx context.Context) error {
 	if c.JSON {
 		return writeJSON(os.Stdout, appended[0])
 	}
-	fmt.Fprintf(os.Stdout, "seq=%d type=%s\n", appended[0].SequenceNumber, appended[0].Type)
+	if _, err := fmt.Fprintf(os.Stdout, "seq=%d type=%s\n", appended[0].SequenceNumber, appended[0].Type); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -283,7 +289,7 @@ func (c *SecretaryRedlineCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	events, err := st.ListEvents(ctx, c.Singing)
 	if err != nil {
@@ -364,7 +370,9 @@ func (c *SecretaryRedlineCmd) Run(ctx context.Context) error {
 	if c.JSON {
 		return writeJSON(os.Stdout, appended[0])
 	}
-	fmt.Fprintf(os.Stdout, "seq=%d amends=%d tombstone=%v\n", appended[0].SequenceNumber, c.Seq, c.Tombstone)
+	if _, err := fmt.Fprintf(os.Stdout, "seq=%d amends=%d tombstone=%v\n", appended[0].SequenceNumber, c.Seq, c.Tombstone); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -380,7 +388,7 @@ func (c *SecretaryShowCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	events, err := st.ListEvents(ctx, c.Singing)
 	if err != nil {
@@ -396,7 +404,9 @@ func (c *SecretaryShowCmd) Run(ctx context.Context) error {
 			return writeJSON(os.Stdout, trail)
 		}
 		for _, ae := range trail {
-			fmt.Fprintf(os.Stdout, "#%d\t%s\t%s\n", ae.SequenceNumber, ae.Action, ae.Summary)
+			if _, err := fmt.Fprintf(os.Stdout, "#%d\t%s\t%s\n", ae.SequenceNumber, ae.Action, ae.Summary); err != nil {
+				return err
+			}
 		}
 		return nil
 	}
@@ -408,9 +418,11 @@ func (c *SecretaryShowCmd) Run(ctx context.Context) error {
 	if c.JSON {
 		return writeJSON(os.Stdout, proj)
 	}
-	fmt.Fprintf(os.Stdout, "%s (%s) - %s [version=%d entries=%d redlines=%d tombstones=%d]\n",
+	if _, err := fmt.Fprintf(os.Stdout, "%s (%s) - %s [version=%d entries=%d redlines=%d tombstones=%d]\n",
 		proj.Singing.Title, proj.Singing.Classification, proj.Singing.StartDate,
-		proj.Version, len(proj.Entries), proj.RedlineCount, proj.TombstoneCount)
+		proj.Version, len(proj.Entries), proj.RedlineCount, proj.TombstoneCount); err != nil {
+		return err
+	}
 	for _, e := range proj.Entries {
 		mark := ""
 		if e.Redlined {
@@ -419,15 +431,21 @@ func (c *SecretaryShowCmd) Run(ctx context.Context) error {
 		switch e.Type {
 		case secretary.EventLessonRecorded:
 			if e.Lesson != nil {
-				fmt.Fprintf(os.Stdout, "  #%d [%s] %s, %s%s\n", e.SequenceNumber, e.Session, e.Lesson.Leader, e.Lesson.Page, mark)
+				if _, err := fmt.Fprintf(os.Stdout, "  #%d [%s] %s, %s%s\n", e.SequenceNumber, e.Session, e.Lesson.Leader, e.Lesson.Page, mark); err != nil {
+					return err
+				}
 			}
 		case secretary.EventBreakRecorded:
 			if e.Break != nil {
-				fmt.Fprintf(os.Stdout, "  #%d [%s] BREAK %s%s\n", e.SequenceNumber, e.Session, cmp.Or(e.Break.Label, string(e.Break.Kind)), mark)
+				if _, err := fmt.Fprintf(os.Stdout, "  #%d [%s] BREAK %s%s\n", e.SequenceNumber, e.Session, cmp.Or(e.Break.Label, string(e.Break.Kind)), mark); err != nil {
+					return err
+				}
 			}
 		case secretary.EventNoteAdded:
 			if e.Note != nil {
-				fmt.Fprintf(os.Stdout, "  #%d [%s] NOTE %s%s\n", e.SequenceNumber, e.Session, e.Note.Text, mark)
+				if _, err := fmt.Fprintf(os.Stdout, "  #%d [%s] NOTE %s%s\n", e.SequenceNumber, e.Session, e.Note.Text, mark); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -448,7 +466,7 @@ func (c *SecretaryExportCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	events, err := st.ListEvents(ctx, c.Singing)
 	if err != nil {
@@ -497,7 +515,7 @@ func (c *SecretaryImportCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	expectedVer, err := resolveExpectedVersion(ctx, st, c.Singing, c.ExpectedVersion)
 	if err != nil {
@@ -532,7 +550,9 @@ func (c *SecretaryImportCmd) Run(ctx context.Context) error {
 		return fmt.Errorf("unknown --format %q", c.Format)
 	}
 
-	fmt.Fprintf(os.Stdout, "imported=%d\n", len(imported))
+	if _, err := fmt.Fprintf(os.Stdout, "imported=%d\n", len(imported)); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -548,7 +568,7 @@ func (c *SecretaryFormatCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 
 	events, err := st.ListEvents(ctx, c.Singing)
 	if err != nil {

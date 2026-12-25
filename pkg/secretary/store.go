@@ -224,7 +224,7 @@ func (s *Store) ListSingings(ctx context.Context) ([]Singing, error) {
 	if err != nil {
 		return nil, fmt.Errorf("secretary: list singings: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var out []Singing
 	for rows.Next() {
