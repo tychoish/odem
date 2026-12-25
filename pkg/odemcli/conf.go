@@ -61,6 +61,12 @@ func ResolveConfig(flags ...ConfigFlags) (*odem.Configuration, error) {
 	conf.Build.Path = cmp.Or(conf.Build.Path, "build")
 	conf.Build.BinaryLink = cmp.Or(conf.Build.BinaryLink, filepath.Join("/usr/local/bin", release.Name))
 
+	conf.Secretary.DBPath = home.TryExpandDirectory(cmp.Or(conf.Secretary.DBPath, defaultSecretaryDBPath()))
+	if conf.Secretary.GoogleCredentialsFile != "" {
+		conf.Secretary.GoogleCredentialsFile = home.TryExpandDirectory(conf.Secretary.GoogleCredentialsFile)
+	}
+	conf.Secretary.DefaultBook = cmp.Or(conf.Secretary.DefaultBook, "Denson 1991")
+
 	if len(conf.Build.Targets) == 0 {
 		conf.Build.Targets = append(conf.Build.Targets, struct {
 			GOOS   string `bson:"GOOS" json:"GOOS" yaml:"GOOS"`
@@ -72,4 +78,11 @@ func ResolveConfig(flags ...ConfigFlags) (*odem.Configuration, error) {
 	}
 
 	return conf, nil
+}
+
+func defaultSecretaryDBPath() string {
+	if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
+		return filepath.Join(xdg, "odem", "secretary.db")
+	}
+	return "~/.local/share/odem/secretary.db"
 }
