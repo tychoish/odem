@@ -332,11 +332,13 @@ func (conn *Connection) PopularAsObserved(ctx context.Context, name string, limi
 	const query = `
 SELECT lsa.attendance_count AS count, bsj.page_num AS song_page, s.title AS song_title, bsj.keys AS song_keys
 FROM leader_song_attendance AS lsa
-JOIN leaders AS l ON l.id = lsa.leader_id
 JOIN songs AS s ON s.id = lsa.song_id
 JOIN book_song_joins AS bsj ON bsj.song_id = lsa.song_id AND bsj.book_id = 2
-LEFT JOIN (SELECT alias, MIN(name) AS name FROM leader_name_aliases WHERE leader_id IS NOT NULL GROUP BY alias) AS lna ON lna.alias = l.name
-WHERE CAST(COALESCE(lna.name, l.name, '') AS TEXT) = ?
+WHERE lsa.leader_id IN (
+    SELECT l.id FROM leaders AS l
+    LEFT JOIN (SELECT alias, MIN(name) AS name FROM leader_name_aliases WHERE leader_id IS NOT NULL GROUP BY alias) AS lna ON lna.alias = l.name
+    WHERE CAST(COALESCE(lna.name, l.name, '') AS TEXT) = ?
+)
 ORDER BY count DESC
 LIMIT ?;`
 	return dbx.Query[models.LeaderSongRank](ctx, conn.db.QueryContext, query, name, cmp.Or(limit, 32))

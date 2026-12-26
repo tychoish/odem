@@ -125,3 +125,49 @@ func TestReadConfigurationMalformedYAML(t *testing.T) {
 	_ = conf
 	_ = err
 }
+
+func TestReadConfigurationSecretaryYAMLAndJSON(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	yamlPath := filepath.Join(dir, "sec.yaml")
+	yamlContent := `
+secretary:
+  db_path: "~/data/secretary.db"
+  google_credentials_file: "~/creds.json"
+  default_book: "Denson 2025"
+  submit_hook: "/usr/local/bin/submit-minutes"
+`
+	if err := os.WriteFile(yamlPath, []byte(yamlContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	conf, err := odem.ReadConfiguration(yamlPath)
+	if err != nil {
+		t.Fatalf("unexpected yaml error: %v", err)
+	}
+	if conf.Secretary.DBPath != "~/data/secretary.db" {
+		t.Errorf("DBPath = %q, want ~/data/secretary.db", conf.Secretary.DBPath)
+	}
+	if conf.Secretary.GoogleCredentialsFile != "~/creds.json" {
+		t.Errorf("GoogleCredentialsFile = %q, want ~/creds.json", conf.Secretary.GoogleCredentialsFile)
+	}
+	if conf.Secretary.DefaultBook != "Denson 2025" {
+		t.Errorf("DefaultBook = %q, want Denson 2025", conf.Secretary.DefaultBook)
+	}
+	if conf.Secretary.SubmitHook != "/usr/local/bin/submit-minutes" {
+		t.Errorf("SubmitHook = %q, want /usr/local/bin/submit-minutes", conf.Secretary.SubmitHook)
+	}
+
+	jsonPath := filepath.Join(dir, "sec.json")
+	jsonContent := `{"secretary":{"db_path":"/tmp/custom.db","default_book":"Cooper 2012","submit_hook":"echo ok"}}`
+	if err := os.WriteFile(jsonPath, []byte(jsonContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	conf, err = odem.ReadConfiguration(jsonPath)
+	if err != nil {
+		t.Fatalf("unexpected json error: %v", err)
+	}
+	if conf.Secretary.DBPath != "/tmp/custom.db" || conf.Secretary.DefaultBook != "Cooper 2012" || conf.Secretary.SubmitHook != "echo ok" {
+		t.Errorf("unexpected json secretary config: %+v", conf.Secretary)
+	}
+}
