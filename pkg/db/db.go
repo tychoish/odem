@@ -648,7 +648,8 @@ top_other_leaders AS (
     JOIN minutes AS m ON m.id = slj.minutes_id
     LEFT JOIN (SELECT alias, MIN(name) AS name FROM leader_name_aliases WHERE leader_id IS NOT NULL GROUP BY alias) AS lna ON lna.alias = l.name
     LEFT JOIN leader_name_invalid AS inv ON inv.name = l.name
-    WHERE l.name != ?
+    WHERE lss.song_id IN (SELECT song_id FROM my_songs)
+    AND l.name != ?
     AND inv.name IS NULL
     GROUP BY lss.song_id, lss.leader_id
 )
