@@ -12,8 +12,9 @@ import (
 
 func TestCustomLayoutConcurrentPages(t *testing.T) {
 	app := fstest.MapFS{
-		"first.html":  &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}first {{.}}{{end}}`)},
-		"second.html": &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}second {{.}}{{end}}`)},
+		"first.html":    &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}first {{.}}{{end}}`)},
+		"second.html":   &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}second {{.}}{{end}}`)},
+		"partials.html": &fstest.MapFile{Data: []byte(`{{define "badge"}}shared {{.}}{{end}}`)},
 	}
 	layout := fstest.MapFS{"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}<main>{{template "content" .Data}}</main>{{end}}`)}}
 	r, err := NewTemplateRenderer(app, RenderOptions{LayoutFS: layout})
@@ -23,6 +24,9 @@ func TestCustomLayoutConcurrentPages(t *testing.T) {
 	partial := httptest.NewRecorder()
 	if err := r.RenderPartial(partial, "badge", "test"); err != nil {
 		t.Fatal(err)
+	}
+	if got := partial.Body.String(); got != "shared test" {
+		t.Fatalf("shared partial = %q", got)
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
@@ -42,6 +46,27 @@ func TestCustomLayoutConcurrentPages(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestPageOverridePreservesLayoutEscaping(t *testing.T) {
+	t.Parallel()
+	app := fstest.MapFS{
+		"page.html": &fstest.MapFile{Data: []byte(`{{define "content"}}{{.}}{{end}}`)},
+	}
+	layout := fstest.MapFS{
+		"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}<a title="{{template "content" .Data}}">link</a>{{end}}`)},
+	}
+	r, err := NewTemplateRenderer(app, RenderOptions{LayoutFS: layout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := r.RenderPage(rec, httptest.NewRequest(http.MethodGet, "/", nil), "page.html", `"><script>alert(1)</script>`); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(rec.Body.String(), `<script>`) || !strings.Contains(rec.Body.String(), `&lt;script&gt;`) {
+		t.Fatalf("layout failed to escape page data: %s", rec.Body.String())
+	}
 }
 
 func TestTemplateRendererFullVsHTMX(t *testing.T) {
@@ -229,7 +254,7 @@ func TestPageLocalDefinitionsAndPartialPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]string{"a.html": "first", "b.html": "second", "partial.html": "second"} {
+	for name, want := range map[string]string{"a.html": "first", "b.html": "second"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		req.Header.Set("HX-Request", "true")
@@ -242,7 +267,7 @@ func TestPageLocalDefinitionsAndPartialPage(t *testing.T) {
 	}
 }
 
-func TestPartialFilePageUsesFinalContent(t *testing.T) {
+func TestPartialFileIsNotPage(t *testing.T) {
 	t.Parallel()
 	app := fstest.MapFS{
 		"a.html":       &fstest.MapFile{Data: []byte(`{{define "content"}}first{{end}}`)},
@@ -256,10 +281,7 @@ func TestPartialFilePageUsesFinalContent(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("HX-Request", "true")
-	if err := renderer.RenderPage(rec, req, "partial.html", nil); err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.Body.String(); got != "second" {
-		t.Fatalf("got %q", got)
+	if err := renderer.RenderPage(rec, req, "partial.html", nil); err == nil {
+		t.Fatal("partial file must not be treated as a page")
 	}
 }
