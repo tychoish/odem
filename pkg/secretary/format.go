@@ -73,7 +73,7 @@ func FormatMinutesText(proj *Projection) (string, error) {
 
 	// Session blocks.
 	for i, sess := range proj.Sessions {
-		showHeading := proj.Singing.Classification != ClassRegular || len(proj.Sessions) > 1 || (sess.Name != "" && sess.Name != "Main")
+		showHeading := (proj.Singing.Classification != ClassRegular && proj.Singing.Classification != ClassPractice) || len(proj.Sessions) > 1 || (sess.Name != "" && sess.Name != "Main")
 		if showHeading {
 			heading := strings.ToUpper(sess.Name)
 			if !strings.Contains(heading, "SESSION") {

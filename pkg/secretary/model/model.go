@@ -15,6 +15,7 @@ type Classification string
 
 const (
 	ClassRegular    Classification = "regular"
+	ClassPractice   Classification = "practice"
 	ClassAllDay     Classification = "all_day"
 	ClassConvention Classification = "convention"
 )
@@ -22,17 +23,17 @@ const (
 // Validate returns an error if c is not a recognized singing classification.
 func (c Classification) Validate() error {
 	switch c {
-	case ClassRegular, ClassAllDay, ClassConvention:
+	case ClassRegular, ClassPractice, ClassAllDay, ClassConvention:
 		return nil
 	default:
-		return fmt.Errorf("secretary: invalid classification %q (want regular, all_day, or convention)", c)
+		return fmt.Errorf("secretary: invalid classification %q (want regular, practice, all_day, or convention)", c)
 	}
 }
 
 // DefaultSessions returns the standard session names for the classification.
 func (c Classification) DefaultSessions() []string {
 	switch c {
-	case ClassRegular:
+	case ClassRegular, ClassPractice:
 		return []string{"Main"}
 	case ClassAllDay:
 		return []string{"Morning", "Afternoon"}

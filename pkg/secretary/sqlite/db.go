@@ -2,18 +2,19 @@ package sqlite
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	_ "embed"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+	"uuid"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/tychoish/odem/pkg/secretary/model"
 )
 
 //go:embed schema.sql
@@ -26,7 +27,7 @@ var (
 	// different from expectedVersion.
 	ErrVersionConflict = errors.New("secretary: version conflict")
 
-	// ErrInvalidRedline indicates that an EventEntryRedlined event references a
+	// ErrInvalidRedline indicates that an model.EventEntryRedlined event references a
 	// missing sequence, a non-amendable event, or another redline event.
 	ErrInvalidRedline = errors.New("secretary: invalid redline target")
 
@@ -128,29 +129,29 @@ func migrate(ctx context.Context, sqlDB *sql.DB) error {
 }
 
 // CreateSinging persists a new singing record and writes its initial
-// EventSingingCreated event (sequence_number = 1) atomically.
-func (s *Store) CreateSinging(ctx context.Context, sg Singing, actor string) (Singing, error) {
+// model.EventSingingCreated event (sequence_number = 1) atomically.
+func (s *Store) CreateSinging(ctx context.Context, sg model.Singing, actor string) (model.Singing, error) {
 	if err := sg.Validate(); err != nil {
-		return Singing{}, err
+		return model.Singing{}, err
 	}
 	if sg.ID == "" {
 		sg.ID = newID("sg")
 	}
 	if sg.CreatedAt.IsZero() {
-		sg.CreatedAt = time.Now().UTC().Truncate(time.Millisecond)
+		sg.CreatedAt = time.Now().UTC().Truncate(time.Second)
 	} else {
-		sg.CreatedAt = sg.CreatedAt.UTC()
+		sg.CreatedAt = sg.CreatedAt.UTC().Truncate(time.Second)
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return Singing{}, fmt.Errorf("secretary: begin create tx: %w", err)
+		return model.Singing{}, fmt.Errorf("secretary: begin create tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	var finalizedAt *string
 	if sg.FinalizedAt != nil {
-		v := sg.FinalizedAt.UTC().Format(time.RFC3339Nano)
+		v := sg.FinalizedAt.UTC().Format(time.RFC3339)
 		finalizedAt = &v
 	}
 
@@ -165,14 +166,14 @@ func (s *Store) CreateSinging(ctx context.Context, sg Singing, actor string) (Si
 		sg.EndDate,
 		sg.CalendarRuleID,
 		sg.DefaultBook,
-		sg.CreatedAt.Format(time.RFC3339Nano),
+		sg.CreatedAt.Format(time.RFC3339),
 		finalizedAt,
 	)
 	if err != nil {
-		return Singing{}, fmt.Errorf("secretary: insert singing: %w", err)
+		return model.Singing{}, fmt.Errorf("secretary: insert singing: %w", err)
 	}
 
-	payload := MustMarshalPayload(SingingCreatedPayload{
+	payload := model.MustMarshalPayload(model.SingingCreatedPayload{
 		Title:          sg.Title,
 		Location:       sg.Location,
 		Classification: sg.Classification,
@@ -187,36 +188,36 @@ func (s *Store) CreateSinging(ctx context.Context, sg Singing, actor string) (Si
 		VALUES (?, ?, 1, ?, ?, NULL, ?, ?)`,
 		evID,
 		sg.ID,
-		string(EventSingingCreated),
+		string(model.EventSingingCreated),
 		string(payload),
 		actor,
-		sg.CreatedAt.Format(time.RFC3339Nano),
+		sg.CreatedAt.Format(time.RFC3339),
 	)
 	if err != nil {
-		return Singing{}, fmt.Errorf("secretary: insert singing_created event: %w", err)
+		return model.Singing{}, fmt.Errorf("secretary: insert singing_created event: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
-		return Singing{}, fmt.Errorf("secretary: commit create singing: %w", err)
+		return model.Singing{}, fmt.Errorf("secretary: commit create singing: %w", err)
 	}
 	return sg, nil
 }
 
 // GetSinging fetches a singing record by ID.
-func (s *Store) GetSinging(ctx context.Context, singingID string) (Singing, error) {
+func (s *Store) GetSinging(ctx context.Context, singingID string) (model.Singing, error) {
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, title, location, classification, start_date, end_date, calendar_rule_id, default_book, created_at, finalized_at
 		FROM singings
 		WHERE id = ?`, singingID)
 	sg, err := scanSinging(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Singing{}, fmt.Errorf("%w: %s", ErrSingingNotFound, singingID)
+		return model.Singing{}, fmt.Errorf("%w: %s", ErrSingingNotFound, singingID)
 	}
 	return sg, err
 }
 
 // ListSingings returns all singings ordered by start_date descending, then created_at descending.
-func (s *Store) ListSingings(ctx context.Context) ([]Singing, error) {
+func (s *Store) ListSingings(ctx context.Context) ([]model.Singing, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, title, location, classification, start_date, end_date, calendar_rule_id, default_book, created_at, finalized_at
 		FROM singings
@@ -226,7 +227,7 @@ func (s *Store) ListSingings(ctx context.Context) ([]Singing, error) {
 	}
 	defer func() { _ = rows.Close() }()
 
-	var out []Singing
+	var out []model.Singing
 	for rows.Next() {
 		sg, err := scanSinging(rows)
 		if err != nil {
@@ -244,8 +245,8 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func scanSinging(sc scanner) (Singing, error) {
-	var sg Singing
+func scanSinging(sc scanner) (model.Singing, error) {
+	var sg model.Singing
 	var class string
 	var createdStr string
 	var finalizedStr sql.NullString
@@ -262,18 +263,18 @@ func scanSinging(sc scanner) (Singing, error) {
 		&finalizedStr,
 	)
 	if err != nil {
-		return Singing{}, err
+		return model.Singing{}, err
 	}
-	sg.Classification = Classification(class)
+	sg.Classification = model.Classification(class)
 	created, err := parseTimestamp(createdStr)
 	if err != nil {
-		return Singing{}, fmt.Errorf("secretary: parse singing created_at %q: %w", createdStr, err)
+		return model.Singing{}, fmt.Errorf("secretary: parse singing created_at %q: %w", createdStr, err)
 	}
 	sg.CreatedAt = created
 	if finalizedStr.Valid && finalizedStr.String != "" {
 		ft, err := parseTimestamp(finalizedStr.String)
 		if err != nil {
-			return Singing{}, fmt.Errorf("secretary: parse singing finalized_at %q: %w", finalizedStr.String, err)
+			return model.Singing{}, fmt.Errorf("secretary: parse singing finalized_at %q: %w", finalizedStr.String, err)
 		}
 		sg.FinalizedAt = &ft
 	}
@@ -288,9 +289,5 @@ func parseTimestamp(raw string) (time.Time, error) {
 }
 
 func newID(prefix string) string {
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		panic(fmt.Sprintf("secretary: crypto/rand failed: %v", err))
-	}
-	return prefix + "-" + hex.EncodeToString(b[:])
+	return fmt.Sprintf("%s-%s", prefix, uuid.New())
 }

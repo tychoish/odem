@@ -32,7 +32,7 @@ func Connect(ctx context.Context) (*Connection, error) {
 		}
 	}
 
-	db, err := sql.Open("sqlite", getDBpath())
+	db, err := sql.Open("sqlite", Path())
 	if err != nil {
 		return nil, err
 	}

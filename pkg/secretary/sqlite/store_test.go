@@ -5,6 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+
+	"github.com/tychoish/odem/pkg/secretary/model"
 )
 
 func openTestStore(t *testing.T) *Store {
@@ -57,10 +59,10 @@ func TestStoreSingingCRUD(t *testing.T) {
 		t.Fatalf("expected ErrSingingNotFound, got %v", err)
 	}
 
-	s1, err := st.CreateSinging(ctx, Singing{
+	s1, err := st.CreateSinging(ctx, model.Singing{
 		Title:          "Liberty Church",
 		Location:       "Henagar, AL",
-		Classification: ClassAllDay,
+		Classification: model.ClassAllDay,
 		StartDate:      "2026-08-01",
 		DefaultBook:    "Denson 1991",
 	}, "alice")
@@ -71,10 +73,10 @@ func TestStoreSingingCRUD(t *testing.T) {
 		t.Fatal("expected generated singing ID")
 	}
 
-	s2, err := st.CreateSinging(ctx, Singing{
+	s2, err := st.CreateSinging(ctx, model.Singing{
 		Title:          "National Sacred Harp Convention",
 		Location:       "Birmingham, AL",
-		Classification: ClassConvention,
+		Classification: model.ClassConvention,
 		StartDate:      "2026-06-11",
 		EndDate:        "2026-06-13",
 		CalendarRuleID: "nat-conv",
@@ -88,7 +90,7 @@ func TestStoreSingingCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSinging: %v", err)
 	}
-	if got.Title != s1.Title || got.Classification != ClassAllDay || got.DefaultBook != "Denson 1991" {
+	if got.Title != s1.Title || got.Classification != model.ClassAllDay || got.DefaultBook != "Denson 1991" {
 		t.Errorf("GetSinging mismatch: got %+v, want %+v", got, s1)
 	}
 

@@ -18,6 +18,7 @@ func TestClassificationValidationAndDefaults(t *testing.T) {
 		sessions []string
 	}{
 		{ClassRegular, false, false, false, []string{"Main"}},
+		{ClassPractice, false, false, false, []string{"Main"}},
 		{ClassAllDay, false, true, false, []string{"Morning", "Afternoon"}},
 		{ClassConvention, false, true, true, []string{"Saturday Morning", "Saturday Afternoon", "Sunday Morning", "Sunday Afternoon"}},
 		{Classification("bogus"), true, false, false, []string{"Main"}},

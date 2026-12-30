@@ -1,6 +1,6 @@
 module github.com/tychoish/odem
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/NicoNex/echotron/v3 v3.47.0

@@ -20,6 +20,7 @@ type FinalizedPayload = model.FinalizedPayload
 
 const (
 	ClassRegular          = model.ClassRegular
+	ClassPractice         = model.ClassPractice
 	ClassAllDay           = model.ClassAllDay
 	ClassConvention       = model.ClassConvention
 	EventSingingCreated   = model.EventSingingCreated

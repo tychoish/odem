@@ -48,7 +48,7 @@ type SecretaryNewCmd struct {
 	ID           string `flag:"id" help:"optional explicit singing ID"`
 	Title        string `flag:"title" required:"true" help:"singing name/title"`
 	Location     string `flag:"location" help:"singing location"`
-	Class        string `flag:"class" default:"all_day" enum:"regular,all_day,convention" help:"singing classification"`
+	Class        string `flag:"class" default:"all_day" enum:"regular,practice,all_day,convention" help:"singing classification"`
 	Date         string `flag:"date" required:"true" help:"start date (YYYY-MM-DD)"`
 	EndDate      string `flag:"end-date" help:"end date (YYYY-MM-DD) for multi-day conventions"`
 	Book         string `flag:"book" help:"default tune book (defaults to config secretary.default_book)"`

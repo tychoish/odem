@@ -5,22 +5,24 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+
+	"github.com/tychoish/odem/pkg/secretary/model"
 )
 
 func TestRedlinePreservesPayloadBytes(t *testing.T) {
 	st := openTestStore(t)
 	ctx := context.Background()
-	sg, err := st.CreateSinging(ctx, Singing{Title: "Test", Classification: ClassRegular, StartDate: "2026-12-25"}, "")
+	sg, err := st.CreateSinging(ctx, model.Singing{Title: "Test", Classification: model.ClassRegular, StartDate: "2026-12-25"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	lesson, _ := NewEventInput(EventLessonRecorded, LessonPayload{Leader: "Leader", Page: "47"}, "")
-	if _, err := st.AppendEvents(ctx, sg.ID, 1, []EventInput{lesson}); err != nil {
+	lesson, _ := model.NewEventInput(model.EventLessonRecorded, model.LessonPayload{Leader: "Leader", Page: "47"}, "")
+	if _, err := st.AppendEvents(ctx, sg.ID, 1, []model.EventInput{lesson}); err != nil {
 		t.Fatal(err)
 	}
 	target := int64(2)
 	raw := json.RawMessage(`{ "tombstone": true, "reason": "test" }`)
-	events, err := st.AppendEvents(ctx, sg.ID, 2, []EventInput{{Type: EventEntryRedlined, Payload: raw, AmendsSequence: &target}})
+	events, err := st.AppendEvents(ctx, sg.ID, 2, []model.EventInput{{Type: model.EventEntryRedlined, Payload: raw, AmendsSequence: &target}})
 	if err != nil {
 		t.Fatal(err)
 	}

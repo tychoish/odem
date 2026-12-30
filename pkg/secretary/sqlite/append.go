@@ -7,9 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"github.com/tychoish/dbx"
-	"github.com/tychoish/odem/pkg/secretary/model"
 	"strings"
 	"time"
+
+	"github.com/tychoish/odem/pkg/secretary/model"
 )
 
 // CurrentVersion returns the highest sequence_number persisted for singingID.
@@ -29,7 +30,7 @@ func (s *Store) CurrentVersion(ctx context.Context, singingID string) (int64, er
 }
 
 // ListEvents returns all events for singingID ordered by sequence_number ascending.
-func (s *Store) ListEvents(ctx context.Context, singingID string) ([]Event, error) {
+func (s *Store) ListEvents(ctx context.Context, singingID string) ([]model.Event, error) {
 	var exists int
 	if err := s.db.QueryRowContext(ctx, `SELECT 1 FROM singings WHERE id = ?`, singingID).Scan(&exists); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -48,9 +49,9 @@ func (s *Store) ListEvents(ctx context.Context, singingID string) ([]Event, erro
 	}
 	defer func() { _ = rows.Close() }()
 
-	var events []Event
+	var events []model.Event
 	for rows.Next() {
-		ev, err := scanEvent(rows)
+		ev, err := s.scanEvent(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +67,7 @@ func (s *Store) ListEvents(ctx context.Context, singingID string) ([]Event, erro
 // only if its current MAX(sequence_number) equals expectedVersion.
 // On version mismatch it returns ErrVersionConflict without writing any rows.
 // Invalid redline targets return ErrInvalidRedline without writing any rows.
-func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVersion int64, inputs []EventInput) ([]Event, error) {
+func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVersion int64, inputs []model.EventInput) ([]model.Event, error) {
 	if len(inputs) == 0 {
 		return nil, nil
 	}
@@ -85,7 +86,7 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 		}
 		return nil, fmt.Errorf("secretary: check singing %q: %w", singingID, err)
 	}
-	class := Classification(classStr)
+	class := model.Classification(classStr)
 
 	var currentVersion int64
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence_number), 0) FROM singing_events WHERE singing_id = ?`, singingID).Scan(&currentVersion); err != nil {
@@ -95,10 +96,10 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 		return nil, fmt.Errorf("%w: singing %s expected version %d, got %d", ErrVersionConflict, singingID, expectedVersion, currentVersion)
 	}
 
-	var existingTypes map[int64]EventType
+	var existingTypes map[int64]model.EventType
 	needsIndex := false
 	for _, in := range inputs {
-		if in.Type == EventEntryRedlined {
+		if in.Type == model.EventEntryRedlined {
 			needsIndex = true
 			break
 		}
@@ -109,10 +110,10 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 			return nil, err
 		}
 	} else {
-		existingTypes = make(map[int64]EventType, len(inputs))
+		existingTypes = make(map[int64]model.EventType, len(inputs))
 	}
 
-	persisted := make([]Event, 0, len(inputs))
+	persisted := make([]model.Event, 0, len(inputs))
 	nextSeq := currentVersion
 	var finalizedAt *time.Time
 
@@ -133,11 +134,11 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 		}
 
 		nextSeq++
-		ts := in.CreatedAt.UTC()
+		ts := in.CreatedAt.UTC().Truncate(time.Second)
 		if in.CreatedAt.IsZero() {
-			ts = time.Now().UTC().Truncate(time.Millisecond)
+			ts = time.Now().UTC().Truncate(time.Second)
 		}
-		ev := Event{
+		ev := model.Event{
 			ID:             newID("ev"),
 			SingingID:      singingID,
 			SequenceNumber: nextSeq,
@@ -162,14 +163,14 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 			string(ev.Payload),
 			amendsArg,
 			ev.Actor,
-			ev.CreatedAt.Format(time.RFC3339Nano),
+			ev.CreatedAt.Format(time.RFC3339),
 		)
 		if err != nil {
 			return nil, fmt.Errorf("secretary: insert event seq %d: %w", ev.SequenceNumber, err)
 		}
 
 		existingTypes[ev.SequenceNumber] = ev.Type
-		if ev.Type == EventSingingFinalized {
+		if ev.Type == model.EventSingingFinalized {
 			ft := ev.CreatedAt
 			finalizedAt = &ft
 		}
@@ -177,7 +178,7 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 	}
 
 	if finalizedAt != nil {
-		if _, err := tx.ExecContext(ctx, `UPDATE singings SET finalized_at = ? WHERE id = ?`, finalizedAt.Format(time.RFC3339Nano), singingID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE singings SET finalized_at = ? WHERE id = ?`, finalizedAt.Format(time.RFC3339), singingID); err != nil {
 			return nil, fmt.Errorf("secretary: update finalized_at: %w", err)
 		}
 	}
@@ -188,13 +189,13 @@ func (s *Store) AppendEvents(ctx context.Context, singingID string, expectedVers
 	return persisted, nil
 }
 
-func validateEventInput(class Classification, in EventInput, existingTypes map[int64]EventType) (json.RawMessage, *int64, error) {
+func validateEventInput(class model.Classification, in model.EventInput, existingTypes map[int64]model.EventType) (json.RawMessage, *int64, error) {
 	switch in.Type {
-	case EventSingingCreated:
+	case model.EventSingingCreated:
 		return nil, nil, fmt.Errorf("singing_created can only be written via CreateSinging")
 
-	case EventSessionStarted:
-		decoded, err := model.DecodeEvent[SessionStartedPayload](Event{Type: in.Type, Payload: in.Payload})
+	case model.EventSessionStarted:
+		decoded, err := model.DecodeEvent[model.SessionStartedPayload](model.Event{Type: in.Type, Payload: in.Payload})
 		if err != nil {
 			return nil, nil, fmt.Errorf("decode session_started: %w", err)
 		}
@@ -204,8 +205,8 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		}
 		return in.Payload, nil, nil
 
-	case EventLessonRecorded:
-		decoded, err := model.DecodeEvent[LessonPayload](Event{Type: in.Type, Payload: in.Payload})
+	case model.EventLessonRecorded:
+		decoded, err := model.DecodeEvent[model.LessonPayload](model.Event{Type: in.Type, Payload: in.Payload})
 		if err != nil {
 			return nil, nil, fmt.Errorf("decode lesson_recorded: %w", err)
 		}
@@ -215,8 +216,8 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		}
 		return in.Payload, nil, nil
 
-	case EventBreakRecorded:
-		decoded, err := model.DecodeEvent[BreakPayload](Event{Type: in.Type, Payload: in.Payload})
+	case model.EventBreakRecorded:
+		decoded, err := model.DecodeEvent[model.BreakPayload](model.Event{Type: in.Type, Payload: in.Payload})
 		if err != nil {
 			return nil, nil, fmt.Errorf("decode break_recorded: %w", err)
 		}
@@ -226,19 +227,19 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		}
 		return in.Payload, nil, nil
 
-	case EventMetadataSet:
-		decoded, err := model.DecodeEvent[MetadataPayload](Event{Type: in.Type, Payload: in.Payload})
+	case model.EventMetadataSet:
+		decoded, err := model.DecodeEvent[model.MetadataPayload](model.Event{Type: in.Type, Payload: in.Payload})
 		if err != nil {
 			return nil, nil, fmt.Errorf("decode metadata_set: %w", err)
 		}
 		p := decoded.Data
-		if err := ValidateMetadata(class, p); err != nil {
+		if err := model.ValidateMetadata(class, p); err != nil {
 			return nil, nil, err
 		}
 		return in.Payload, nil, nil
 
-	case EventNoteAdded:
-		decoded, err := model.DecodeEvent[NotePayload](Event{Type: in.Type, Payload: in.Payload})
+	case model.EventNoteAdded:
+		decoded, err := model.DecodeEvent[model.NotePayload](model.Event{Type: in.Type, Payload: in.Payload})
 		if err != nil {
 			return nil, nil, fmt.Errorf("decode note_added: %w", err)
 		}
@@ -248,8 +249,8 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		}
 		return in.Payload, nil, nil
 
-	case EventEntryRedlined:
-		var rp RedlinePayload
+	case model.EventEntryRedlined:
+		var rp model.RedlinePayload
 		if err := json.Unmarshal(in.Payload, &rp); err != nil {
 			return nil, nil, fmt.Errorf("%w: decode entry_redlined: %v", ErrInvalidRedline, err)
 		}
@@ -267,17 +268,17 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		if !ok {
 			return nil, nil, fmt.Errorf("%w: sequence %d does not exist", ErrInvalidRedline, target)
 		}
-		if targetType == EventEntryRedlined {
+		if targetType == model.EventEntryRedlined {
 			return nil, nil, fmt.Errorf("%w: cannot redline another redline event (seq %d)", ErrInvalidRedline, target)
 		}
-		if targetType == EventSingingCreated {
+		if targetType == model.EventSingingCreated {
 			return nil, nil, fmt.Errorf("%w: cannot redline singing_created (seq %d); use metadata_set", ErrInvalidRedline, target)
 		}
 		if !rp.Tombstone {
 			if len(rp.Replacement) == 0 || !json.Valid(rp.Replacement) {
 				return nil, nil, fmt.Errorf("%w: non-tombstone redline for seq %d requires valid replacement JSON", ErrInvalidRedline, target)
 			}
-			if _, _, err := validateEventInput(class, EventInput{Type: targetType, Payload: rp.Replacement}, existingTypes); err != nil {
+			if _, _, err := validateEventInput(class, model.EventInput{Type: targetType, Payload: rp.Replacement}, existingTypes); err != nil {
 				return nil, nil, fmt.Errorf("%w: invalid replacement for seq %d (%s): %v", ErrInvalidRedline, target, targetType, err)
 			}
 		}
@@ -289,8 +290,8 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 		// amends_sequence, and Fold uses that column when replaying redlines.
 		return in.Payload, &target, nil
 
-	case EventSingingFinalized:
-		_, err := model.DecodeEvent[FinalizedPayload](Event{Type: in.Type, Payload: in.Payload})
+	case model.EventSingingFinalized:
+		_, err := model.DecodeEvent[model.FinalizedPayload](model.Event{Type: in.Type, Payload: in.Payload})
 		if err != nil {
 			return nil, nil, fmt.Errorf("decode singing_finalized: %w", err)
 		}
@@ -301,7 +302,7 @@ func validateEventInput(class Classification, in EventInput, existingTypes map[i
 	}
 }
 
-func validateLessonPayload(p LessonPayload) error {
+func validateLessonPayload(p model.LessonPayload) error {
 	if strings.TrimSpace(p.Leader) == "" {
 		return fmt.Errorf("lesson requires leader")
 	}
@@ -311,13 +312,13 @@ func validateLessonPayload(p LessonPayload) error {
 	return nil
 }
 
-func loadEventTypesTx(ctx context.Context, tx *sql.Tx, singingID string) (map[int64]EventType, error) {
+func loadEventTypesTx(ctx context.Context, tx *sql.Tx, singingID string) (map[int64]model.EventType, error) {
 	query, args := dbx.SQL("SELECT sequence_number, type FROM singing_events WHERE singing_id = %?", singingID)
 	type eventTypeRow struct {
-		Sequence int64     `dbx:"sequence_number"`
-		Type     EventType `dbx:"type"`
+		Sequence int64           `dbx:"sequence_number"`
+		Type     model.EventType `dbx:"type"`
 	}
-	out := make(map[int64]EventType)
+	out := make(map[int64]model.EventType)
 	for row, err := range dbx.Query[eventTypeRow](ctx, tx.QueryContext, query, args...) {
 		if err != nil {
 			return nil, fmt.Errorf("secretary: load event types: %w", err)
@@ -327,16 +328,16 @@ func loadEventTypesTx(ctx context.Context, tx *sql.Tx, singingID string) (map[in
 	return out, nil
 }
 
-func scanEvent(sc scanner) (Event, error) {
-	var ev Event
+func (s *Store) scanEvent(sc scanner) (model.Event, error) {
+	var ev model.Event
 	var typeStr string
 	var payloadStr string
 	var amends sql.NullInt64
 	var createdStr string
 	if err := sc.Scan(&ev.ID, &ev.SingingID, &ev.SequenceNumber, &typeStr, &payloadStr, &amends, &ev.Actor, &createdStr); err != nil {
-		return Event{}, fmt.Errorf("secretary: scan event: %w", err)
+		return model.Event{}, fmt.Errorf("secretary: scan event: %w", err)
 	}
-	ev.Type = EventType(typeStr)
+	ev.Type = model.EventType(typeStr)
 	ev.Payload = json.RawMessage(payloadStr)
 	if amends.Valid {
 		v := amends.Int64
@@ -344,7 +345,7 @@ func scanEvent(sc scanner) (Event, error) {
 	}
 	ts, err := parseTimestamp(createdStr)
 	if err != nil {
-		return Event{}, fmt.Errorf("secretary: parse event created_at %q: %w", createdStr, err)
+		return model.Event{}, fmt.Errorf("secretary: parse event created_at %q: %w", createdStr, err)
 	}
 	ev.CreatedAt = ts
 	return ev, nil
