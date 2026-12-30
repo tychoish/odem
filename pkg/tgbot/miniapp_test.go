@@ -2,10 +2,10 @@ package tgbot
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -41,18 +41,12 @@ func TestWebAppButtonAndMenuButton(t *testing.T) {
 func TestAppsCommandDispatchAndMenuButton(t *testing.T) {
 	t.Parallel()
 
-	var mu sync.Mutex
-	var capturedPath string
-	var capturedBody string
-	var capturedQuery string
+	type requestCapture struct{ path, query, body string }
+	captures := make(chan requestCapture, 2)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		capturedPath = r.URL.Path
-		capturedQuery = r.URL.RawQuery
 		_ = r.ParseForm()
-		capturedBody = r.Form.Encode()
-		mu.Unlock()
+		captures <- requestCapture{r.URL.Path, r.URL.RawQuery, r.Form.Encode()}
 
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/setChatMenuButton") {
@@ -76,7 +70,7 @@ func TestAppsCommandDispatchAndMenuButton(t *testing.T) {
 	var off atomic.Bool
 	b := &bot{
 		chatID: 12345,
-		API:    etron.CustomAPI(srv.URL+"/bot_test/", "_test"),
+		API:    etron.CustomAPI(fmt.Sprintf("%s/bot_test/", srv.URL), "_test"),
 		conf:   conf,
 		off:    &off,
 	}
@@ -87,14 +81,13 @@ func TestAppsCommandDispatchAndMenuButton(t *testing.T) {
 		t.Fatal("expected non-nil next state")
 	}
 
-	mu.Lock()
-	gotPath, gotQuery, gotBody := capturedPath, capturedQuery, capturedBody
-	mu.Unlock()
+	first := <-captures
+	gotPath, gotQuery, gotBody := first.path, first.query, first.body
 
 	if !strings.HasSuffix(gotPath, "/sendMessage") {
 		t.Errorf("expected sendMessage call, got path %q", gotPath)
 	}
-	combined := gotQuery + "&" + gotBody
+	combined := strings.Join([]string{gotQuery, gotBody}, "&")
 	if !strings.Contains(combined, "mini.example.com") || !strings.Contains(combined, "web_app") {
 		t.Errorf("expected WebApp inline keyboard payload, got query=%q body=%q", gotQuery, gotBody)
 	}
@@ -103,9 +96,8 @@ func TestAppsCommandDispatchAndMenuButton(t *testing.T) {
 		t.Fatalf("SetAppMenuButton failed: %v", err)
 	}
 
-	mu.Lock()
-	gotPath, gotQuery = capturedPath, capturedQuery
-	mu.Unlock()
+	second := <-captures
+	gotPath, gotQuery = second.path, second.query
 
 	if !strings.HasSuffix(gotPath, "/setChatMenuButton") {
 		t.Errorf("expected setChatMenuButton call, got path %q", gotPath)

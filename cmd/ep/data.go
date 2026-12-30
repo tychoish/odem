@@ -15,10 +15,13 @@ import (
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/mcpsrv"
+	"github.com/tychoish/odem/pkg/miniapp"
+	"github.com/tychoish/odem/pkg/miniapp/viewer"
 	"github.com/tychoish/odem/pkg/navigator"
 	"github.com/tychoish/odem/pkg/odemcli"
 	"github.com/tychoish/odem/pkg/reportui"
 	"github.com/tychoish/odem/pkg/tgbot"
+	"golang.org/x/sync/errgroup"
 )
 
 type MCPCmd struct {
@@ -72,7 +75,20 @@ func (t *TelegramCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return tgbot.NewService(ctx, conf, conn).Start(ctx)
+	bot := tgbot.NewService(ctx, conf, conn)
+	if !conf.Miniapp.Enabled {
+		return bot.Start(ctx)
+	}
+	app, err := miniapp.NewServer(conf, viewer.NewApp(conn))
+	if err != nil {
+		return err
+	}
+	group, groupCtx := errgroup.WithContext(ctx)
+	groupCtx, cancel := context.WithCancel(groupCtx)
+	defer cancel()
+	group.Go(func() error { defer cancel(); return bot.Start(groupCtx) })
+	group.Go(func() error { defer cancel(); return app.Worker()(groupCtx) })
+	return group.Wait()
 }
 
 type NavigateCmd struct{}

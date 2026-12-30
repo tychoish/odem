@@ -138,3 +138,66 @@ func TestTemplateRendererFullVsHTMX(t *testing.T) {
 		}
 	})
 }
+
+func TestCustomLayoutContentPipeline(t *testing.T) {
+	t.Parallel()
+	app := fstest.MapFS{"page.html": &fstest.MapFile{Data: []byte(`{{define "content"}}Hello {{.}}{{end}}`)}}
+	layout := fstest.MapFS{"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}{{template "content" .Data.Name}}{{end}}`)}}
+	renderer, err := NewTemplateRenderer(app, RenderOptions{LayoutFS: layout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := renderer.RenderPage(rec, httptest.NewRequest(http.MethodGet, "/", nil), "page.html", struct{ Name string }{"Alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.Body.String(); got != "Hello Alice" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestPageLocalDefinitionsAndPartialPage(t *testing.T) {
+	t.Parallel()
+	app := fstest.MapFS{
+		"a.html":       &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}first{{end}}`)},
+		"b.html":       &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}second{{end}}`)},
+		"partial.html": &fstest.MapFile{Data: []byte(`{{define "other"}}partial{{end}}`)},
+	}
+	renderer, err := NewTemplateRenderer(app, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"a.html": "first", "b.html": "second", "partial.html": "second"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("HX-Request", "true")
+		if err := renderer.RenderPage(rec, req, name, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := rec.Body.String(); got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestPartialFilePageUsesFinalContent(t *testing.T) {
+	t.Parallel()
+	app := fstest.MapFS{
+		"a.html":       &fstest.MapFile{Data: []byte(`{{define "content"}}first{{end}}`)},
+		"b.html":       &fstest.MapFile{Data: []byte(`{{define "content"}}second{{end}}`)},
+		"partial.html": &fstest.MapFile{Data: []byte(`{{define "other"}}partial{{end}}`)},
+	}
+	renderer, err := NewTemplateRenderer(app, RenderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("HX-Request", "true")
+	if err := renderer.RenderPage(rec, req, "partial.html", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.Body.String(); got != "second" {
+		t.Fatalf("got %q", got)
+	}
+}

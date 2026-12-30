@@ -198,14 +198,12 @@ func parseCardLine(line string) ResultCard {
 	return ResultCard{Heading: clean}
 }
 
+var markdownMarkerReplacer = strings.NewReplacer(
+	"**", "", "__", "", "`", "", "*", "", " _", " ", "_ ", " ",
+)
+
 func stripMarkdownMarkers(s string) string {
-	s = strings.ReplaceAll(s, "**", "")
-	s = strings.ReplaceAll(s, "__", "")
-	s = strings.ReplaceAll(s, "`", "")
-	s = strings.ReplaceAll(s, "*", "")
-	s = strings.ReplaceAll(s, " _", " ")
-	s = strings.ReplaceAll(s, "_ ", " ")
+	s = markdownMarkerReplacer.Replace(s)
 	s = strings.Trim(s, "_")
-	s = strings.Join(strings.Fields(s), " ")
-	return s
+	return strings.Join(strings.Fields(s), " ")
 }
