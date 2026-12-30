@@ -69,7 +69,7 @@ func NewServer(conf *odem.Configuration, apps ...App) (*Server, error) {
 		}
 		seen[id] = struct{}{}
 
-		basePath := "/app/" + id + "/"
+		basePath := fmt.Sprintf("/app/%s/", id)
 		renderer, err := NewTemplateRenderer(app.Templates, RenderOptions{
 			Title:       cmp.Or(app.Title, id),
 			BasePath:    basePath,
@@ -97,11 +97,11 @@ func NewServer(conf *odem.Configuration, apps ...App) (*Server, error) {
 			app.Setup(router)
 		}
 
-		prefixNoSlash := "/app/" + id
+		prefixNoSlash := fmt.Sprintf("/app/%s", id)
 		rootMux.Handle(prefixNoSlash, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			target := basePath
 			if r.URL.RawQuery != "" {
-				target += "?" + r.URL.RawQuery
+				target = fmt.Sprintf("%s?%s", target, r.URL.RawQuery)
 			}
 			http.Redirect(w, r, target, http.StatusMovedPermanently)
 		}))

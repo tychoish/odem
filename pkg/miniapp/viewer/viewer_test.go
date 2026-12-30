@@ -2,6 +2,7 @@ package viewer
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -153,7 +154,7 @@ func TestViewerDBQueriesAndAutocomplete(t *testing.T) {
 
 	t.Run("most-led HTMX partial renders result cards", func(t *testing.T) {
 		q := url.Values{"name": {"Bud Oliver"}, "limit": {"5"}}
-		req := httptest.NewRequest(http.MethodGet, "/app/viewer/op/most-led/run?"+q.Encode(), nil)
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/app/viewer/op/most-led/run?%s", q.Encode()), nil)
 		req.Header.Set("HX-Request", "true")
 		rec := httptest.NewRecorder()
 		s.Handler().ServeHTTP(rec, req)

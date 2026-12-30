@@ -14,7 +14,7 @@ const StaticPrefix = "/static/miniapp/"
 const DefaultHTMXCDNURL = "https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"
 
 // LocalHTMXPath is the embedded asset path for the vendored HTMX script.
-const LocalHTMXPath = StaticPrefix + "htmx.min.js"
+const LocalHTMXPath = "/static/miniapp/htmx.min.js"
 
 //go:embed static/*
 var staticFS embed.FS

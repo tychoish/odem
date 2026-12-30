@@ -3,6 +3,7 @@ package ep
 import (
 	"cmp"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -77,17 +78,36 @@ func (t *TelegramCmd) Run(ctx context.Context) error {
 	}
 	bot := tgbot.NewService(ctx, conf, conn)
 	if !conf.Miniapp.Enabled {
-		return bot.Start(ctx)
+		return runTelegramServices(ctx, bot.Start, nil)
 	}
 	app, err := miniapp.NewServer(conf, viewer.NewApp(conn))
 	if err != nil {
 		return err
 	}
+	return runTelegramServices(ctx, bot.Start, app.Worker())
+}
+
+// runTelegramServices stops both services when either exits, preserving the
+// originating error while ignoring cancellation caused by peer shutdown.
+func runTelegramServices(ctx context.Context, bot, app fnx.Worker) error {
+	if app == nil {
+		return bot(ctx)
+	}
 	group, groupCtx := errgroup.WithContext(ctx)
 	groupCtx, cancel := context.WithCancel(groupCtx)
 	defer cancel()
-	group.Go(func() error { defer cancel(); return bot.Start(groupCtx) })
-	group.Go(func() error { defer cancel(); return app.Worker()(groupCtx) })
+	run := func(worker fnx.Worker) func() error {
+		return func() error {
+			err := worker(groupCtx)
+			if errors.Is(err, context.Canceled) && groupCtx.Err() != nil {
+				return nil
+			}
+			defer cancel()
+			return err
+		}
+	}
+	group.Go(run(bot))
+	group.Go(run(app))
 	return group.Wait()
 }
 

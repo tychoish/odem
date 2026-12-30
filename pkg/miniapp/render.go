@@ -66,9 +66,8 @@ func HTMXScriptURL(cdnURL string, localAssets, devMode bool) string {
 	return cmp.Or(cdnURL, DefaultHTMXCDNURL)
 }
 
-// NewTemplateRenderer parses the embedded layout template together with all
-// *.html templates found in appTemplates once and stores a cloned template set
-// per page file in memory.
+// NewTemplateRenderer parses the layout and app templates at initialization.
+// Custom layouts and conflicting definitions have isolated template sets.
 func NewTemplateRenderer(appTemplates fs.FS, opts RenderOptions) (*TemplateRenderer, error) {
 	lfs := opts.LayoutFS
 	if lfs == nil {
@@ -220,6 +219,7 @@ func (tr *TemplateRenderer) RenderPage(w http.ResponseWriter, r *http.Request, n
 			return fmt.Errorf("miniapp: render page %q: %w", name, err)
 		}
 		if IsHTMX(r) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, err := w.Write(content.Bytes())
 			return err
 		}
@@ -233,6 +233,7 @@ func (tr *TemplateRenderer) RenderPage(w http.ResponseWriter, r *http.Request, n
 		if err := tr.sharedPages.ExecuteTemplate(&buf, "layout", ld); err != nil {
 			return fmt.Errorf("miniapp: render page %q: %w", name, err)
 		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, err := w.Write(buf.Bytes())
 		return err
 	}

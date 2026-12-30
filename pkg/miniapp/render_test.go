@@ -1,12 +1,48 @@
 package miniapp
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 )
+
+func TestCustomLayoutConcurrentPages(t *testing.T) {
+	app := fstest.MapFS{
+		"first.html":  &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}first {{.}}{{end}}`)},
+		"second.html": &fstest.MapFile{Data: []byte(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}second {{.}}{{end}}`)},
+	}
+	layout := fstest.MapFS{"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}<main>{{template "content" .Data}}</main>{{end}}`)}}
+	r, err := NewTemplateRenderer(app, RenderOptions{LayoutFS: layout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	partial := httptest.NewRecorder()
+	if err := r.RenderPartial(partial, "badge", "test"); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for _, tc := range []struct{ name, want string }{{"first.html", "<main>first test</main>"}, {"second.html", "<main>second test</main>"}} {
+				rec := httptest.NewRecorder()
+				if err := r.RenderPage(rec, httptest.NewRequest(http.MethodGet, "/", nil), tc.name, "test"); err != nil {
+					t.Error(err)
+					continue
+				}
+				if got := rec.Body.String(); got != tc.want {
+					t.Errorf("%s: got %q want %q", tc.name, got, tc.want)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
 
 func TestTemplateRendererFullVsHTMX(t *testing.T) {
 	t.Parallel()
@@ -38,6 +74,9 @@ func TestTemplateRendererFullVsHTMX(t *testing.T) {
 		rec := httptest.NewRecorder()
 		if err := r.RenderPage(rec, req, "home.html", struct{ Name, Badge string }{"World", "ok"}); err != nil {
 			t.Fatalf("RenderPage: %v", err)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+			t.Errorf("Content-Type = %q", got)
 		}
 		body := rec.Body.String()
 		if !strings.Contains(body, "<!DOCTYPE html>") {
@@ -137,6 +176,29 @@ func TestTemplateRendererFullVsHTMX(t *testing.T) {
 			t.Errorf("got %q", got)
 		}
 	})
+}
+
+func BenchmarkRenderer(b *testing.B) {
+	for _, n := range []int{10, 100, 500} {
+		for _, custom := range []bool{false, true} {
+			b.Run(fmt.Sprintf("pages=%d/custom=%t", n, custom), func(b *testing.B) {
+				pages := fstest.MapFS{}
+				for i := 0; i < n; i++ {
+					pages[fmt.Sprintf("page-%d.html", i)] = &fstest.MapFile{Data: []byte(fmt.Sprintf(`{{define "content"}}hello{{end}}{{define "partial-%d"}}partial{{end}}`, i))}
+				}
+				var opts RenderOptions
+				if custom {
+					opts.LayoutFS = fstest.MapFS{"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}{{template "content" .Data}}{{end}}`)}}
+				}
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					if _, err := NewTemplateRenderer(pages, opts); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
 }
 
 func TestCustomLayoutContentPipeline(t *testing.T) {

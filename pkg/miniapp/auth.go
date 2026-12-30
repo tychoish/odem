@@ -186,7 +186,7 @@ func AuthMiddleware(cfg AuthConfig) func(http.Handler) http.Handler {
 			if raw != "" {
 				data, err := ValidateInitData(raw, cfg.BotToken, maxAge, now)
 				if err != nil {
-					http.Error(w, "unauthorized: "+err.Error(), http.StatusUnauthorized)
+					http.Error(w, fmt.Sprintf("unauthorized: %s", err), http.StatusUnauthorized)
 					return
 				}
 				ctx := context.WithValue(r.Context(), initDataContextKey{}, data)

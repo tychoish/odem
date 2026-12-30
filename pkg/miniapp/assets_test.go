@@ -16,9 +16,9 @@ func TestStaticHandlerServesEmbeddedAssets(t *testing.T) {
 		wantCT      string
 		wantContain string
 	}{
-		{StaticPrefix + "htmx.min.js", "javascript", "htmx"},
-		{StaticPrefix + "miniapp.css", "text/css", "--tg-theme-bg-color"},
-		{StaticPrefix + "miniapp.js", "javascript", "X-Telegram-Init-Data"},
+		{LocalHTMXPath, "javascript", "htmx"},
+		{"/static/miniapp/miniapp.css", "text/css", "--tg-theme-bg-color"},
+		{"/static/miniapp/miniapp.js", "javascript", "X-Telegram-Init-Data"},
 	}
 
 	for _, tc := range tests {
@@ -38,7 +38,7 @@ func TestStaticHandlerServesEmbeddedAssets(t *testing.T) {
 			if !strings.Contains(body, tc.wantContain) {
 				t.Errorf("GET %s body missing %q", tc.path, tc.wantContain)
 			}
-			if tc.path == StaticPrefix+"htmx.min.js" && len(body) > 1 && body[0] == 0x1f && body[1] == 0x8b {
+			if tc.path == LocalHTMXPath && len(body) > 1 && body[0] == 0x1f && body[1] == 0x8b {
 				t.Errorf("htmx.min.js must not be gzipped")
 			}
 		})

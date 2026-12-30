@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -171,7 +172,7 @@ func TestAuthMiddleware(t *testing.T) {
 	t.Run("query param fallback succeeds", func(t *testing.T) {
 		t.Parallel()
 		mw := AuthMiddleware(AuthConfig{BotToken: token, MaxAge: time.Hour, Now: func() time.Time { return now }})
-		req := httptest.NewRequest(http.MethodGet, "/app/viewer/?initData="+url.QueryEscape(validRaw), nil)
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/app/viewer/?initData=%s", url.QueryEscape(validRaw)), nil)
 		rec := httptest.NewRecorder()
 		mw(next).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || rec.Body.String() != "bob" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -87,7 +88,7 @@ func TestServerMultiAppRoutingAndAuth(t *testing.T) {
 	t.Run("static assets are unauthenticated", func(t *testing.T) {
 		t.Parallel()
 		rec := httptest.NewRecorder()
-		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, StaticPrefix+"miniapp.css", nil))
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/miniapp/miniapp.css", nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET static status=%d, want 200", rec.Code)
 		}
@@ -170,7 +171,7 @@ func TestServerWorkerGracefulShutdown(t *testing.T) {
 	client := &http.Client{Timeout: time.Second}
 	var ready bool
 	for range 40 {
-		resp, err := client.Get("http://" + addr + "/healthz")
+		resp, err := client.Get(fmt.Sprintf("http://%s/healthz", addr))
 		if err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {

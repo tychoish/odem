@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -92,7 +93,7 @@ func (c *cache) searchSongs(ctx context.Context, q string) ([]Suggestion, error)
 				c.songsErr = err
 				return
 			}
-			label := s.PageNum + " — " + s.SongTitle
+			label := fmt.Sprintf("%s — %s", s.PageNum, s.SongTitle)
 			c.songs = append(c.songs, Suggestion{Value: s.PageNum, Label: label})
 		}
 	})
@@ -130,7 +131,7 @@ func (c *cache) searchSingings(ctx context.Context, q string) ([]Suggestion, err
 			seen[name] = struct{}{}
 			label := name
 			if info.SingingLocation != "" {
-				label += " (" + info.SingingLocation + ")"
+				label = fmt.Sprintf("%s (%s)", label, info.SingingLocation)
 			}
 			c.singings = append(c.singings, Suggestion{Value: name, Label: label})
 		}
