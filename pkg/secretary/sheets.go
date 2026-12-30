@@ -167,7 +167,7 @@ func projectionToMetadataRows(proj *Projection) [][]string {
 		{"default_book", proj.Singing.DefaultBook},
 	}
 	for _, k := range slices.Sorted(maps.Keys(proj.Officers)) {
-		rows = append(rows, []string{"officer:" + k, proj.Officers[k]})
+		rows = append(rows, []string{fmt.Sprintf("officer:%s", k), proj.Officers[k]})
 	}
 	if len(proj.ArrangingComm) > 0 {
 		rows = append(rows, []string{"arranging_committee", strings.Join(proj.ArrangingComm, "; ")})
@@ -182,7 +182,7 @@ func projectionToMetadataRows(proj *Projection) [][]string {
 		rows = append(rows, []string{"resolutions", strings.Join(proj.Resolutions, "; ")})
 	}
 	for _, k := range slices.Sorted(maps.Keys(proj.Attendance)) {
-		rows = append(rows, []string{"attendance:" + k, strconv.Itoa(proj.Attendance[k])})
+		rows = append(rows, []string{fmt.Sprintf("attendance:%s", k), strconv.Itoa(proj.Attendance[k])})
 	}
 	if proj.TotalAttendance != nil {
 		rows = append(rows, []string{"total_attendance", strconv.Itoa(*proj.TotalAttendance)})

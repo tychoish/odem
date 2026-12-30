@@ -4,6 +4,17 @@
 - Telegram Chat Bot. [@fasolaMintesBot](https://t.me/fasolaMinutesBot)
 - Non-interactive CLI/Markdown interface.
 
+## Building
+
+Builds require Go 1.27 or later; the secretary store uses the standard
+library UUID package introduced in Go 1.27. CI selects the version declared
+in `go.mod`. Initialize the database submodule before building:
+
+```sh
+git submodule update --init --recursive
+go build ./...
+```
+
 ## Background
 
 As someone with an Android phone--and an utter nerd--I've wanted to

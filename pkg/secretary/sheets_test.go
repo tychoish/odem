@@ -2,6 +2,7 @@ package secretary
 
 import (
 	"context"
+	"fmt"
 	"testing"
 )
 
@@ -10,14 +11,14 @@ type mockSheetClient struct {
 }
 
 func (m *mockSheetClient) GetValues(_ context.Context, spreadsheetID, readRange string) ([][]any, error) {
-	return m.data[spreadsheetID+"/"+readRange], nil
+	return m.data[fmt.Sprintf("%s/%s", spreadsheetID, readRange)], nil
 }
 
 func (m *mockSheetClient) UpdateValues(_ context.Context, spreadsheetID, writeRange string, values [][]any) error {
 	if m.data == nil {
 		m.data = make(map[string][][]any)
 	}
-	m.data[spreadsheetID+"/"+writeRange] = values
+	m.data[fmt.Sprintf("%s/%s", spreadsheetID, writeRange)] = values
 	return nil
 }
 
@@ -61,10 +62,10 @@ func TestSheetsExportAndImportRoundTrip(t *testing.T) {
 		t.Fatalf("ExportToSheet: %v", err)
 	}
 
-	if got := len(client.data[sheetID+"/"+DefaultLessonsRange]); got != 2 {
+	if got := len(client.data[fmt.Sprintf("%s/%s", sheetID, DefaultLessonsRange)]); got != 2 {
 		t.Fatalf("lessons tab row count = %d, want 2 (header + 1 lesson)", got)
 	}
-	if got := len(client.data[sheetID+"/"+DefaultMetadataRange]); got < 8 {
+	if got := len(client.data[fmt.Sprintf("%s/%s", sheetID, DefaultMetadataRange)]); got < 8 {
 		t.Fatalf("metadata tab row count = %d, want >= 8", got)
 	}
 
@@ -78,16 +79,16 @@ func TestSheetsExportAndImportRoundTrip(t *testing.T) {
 	}
 
 	// Modify both tabs and re-import.
-	metaRows := client.data[sheetID+"/"+DefaultMetadataRange]
+	metaRows := client.data[fmt.Sprintf("%s/%s", sheetID, DefaultMetadataRange)]
 	for i := range metaRows {
 		if metaRows[i][0] == "total_attendance" {
 			metaRows[i][1] = "80"
 		}
 	}
-	lessonRows := client.data[sheetID+"/"+DefaultLessonsRange]
+	lessonRows := client.data[fmt.Sprintf("%s/%s", sheetID, DefaultLessonsRange)]
 	lessonRows[1][5] = "47t"
 	lessonRows = append(lessonRows, []any{"Afternoon", "", "lesson", "Jane Doe", "Denson 1991", "142", "Stratfield", "", "false"})
-	client.data[sheetID+"/"+DefaultLessonsRange] = lessonRows
+	client.data[fmt.Sprintf("%s/%s", sheetID, DefaultLessonsRange)] = lessonRows
 
 	imported, err := ImportFromSheet(ctx, client, st, sg.ID, proj.Version, "bob", sheetID)
 	if err != nil {

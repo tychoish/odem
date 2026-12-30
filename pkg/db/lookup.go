@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/tychoish/dbx"
 	"strings"
+
+	"github.com/tychoish/dbx"
 )
 
 // SongMatch holds advisory song metadata resolved from minutes.db.
@@ -94,11 +95,11 @@ func (l *Lookup) ResolveLeader(ctx context.Context, name string) (LeaderMatch, b
 		return LeaderMatch{}, false, nil
 	}
 	name = strings.TrimSpace(name)
-	for _, clause := range []string{
-		canonicalLeaderColumns + "WHERE LOWER(l.name) = LOWER(%?) ORDER BY COALESCE(l.lesson_count, 0) DESC LIMIT 1",
-		aliasLeaderColumns + "WHERE LOWER(lna.alias) = LOWER(%?) AND lna.name IS NOT NULL AND lna.name != '' ORDER BY COALESCE(l.lesson_count, 0) DESC LIMIT 1",
+	for _, candidate := range []struct{ columns, filter string }{
+		{canonicalLeaderColumns, "WHERE LOWER(l.name) = LOWER(%?) ORDER BY COALESCE(l.lesson_count, 0) DESC LIMIT 1"},
+		{aliasLeaderColumns, "WHERE LOWER(lna.alias) = LOWER(%?) AND lna.name IS NOT NULL AND lna.name != '' ORDER BY COALESCE(l.lesson_count, 0) DESC LIMIT 1"},
 	} {
-		text, args := dbx.SQL(clause, name)
+		text, args := new(dbx.Builder).WithSQL(candidate.columns).With(candidate.filter, name).Build()
 		value, err := dbx.QueryRow[LeaderMatch](ctx, l.conn.db.QueryContext, text, args...)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue

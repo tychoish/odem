@@ -14,6 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/tychoish/dbx"
 	"github.com/tychoish/odem/pkg/secretary/model"
 )
 
@@ -151,7 +152,9 @@ func (s *Store) CreateSinging(ctx context.Context, sg model.Singing, actor strin
 
 	var finalizedAt *string
 	if sg.FinalizedAt != nil {
-		v := sg.FinalizedAt.UTC().Format(time.RFC3339)
+		t := sg.FinalizedAt.UTC().Truncate(time.Second)
+		sg.FinalizedAt = &t
+		v := t.Format(time.RFC3339)
 		finalizedAt = &v
 	}
 
@@ -203,78 +206,61 @@ func (s *Store) CreateSinging(ctx context.Context, sg model.Singing, actor strin
 	return sg, nil
 }
 
+const singingColumns = `SELECT id, title, location, classification, start_date, end_date,
+ calendar_rule_id, default_book, created_at, finalized_at FROM singings`
+
 // GetSinging fetches a singing record by ID.
 func (s *Store) GetSinging(ctx context.Context, singingID string) (model.Singing, error) {
-	row := s.db.QueryRowContext(ctx, `
-		SELECT id, title, location, classification, start_date, end_date, calendar_rule_id, default_book, created_at, finalized_at
-		FROM singings
-		WHERE id = ?`, singingID)
-	sg, err := scanSinging(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return model.Singing{}, fmt.Errorf("%w: %s", ErrSingingNotFound, singingID)
+	query, args := dbx.SQL(fmt.Sprintf("%s WHERE id = %%?", singingColumns), singingID)
+	for row, err := range dbx.Query[singingRow](ctx, s.db.QueryContext, query, args...) {
+		if err != nil {
+			return model.Singing{}, fmt.Errorf("secretary: get singing: %w", err)
+		}
+		return row.singing()
 	}
-	return sg, err
+	return model.Singing{}, fmt.Errorf("%w: %s", ErrSingingNotFound, singingID)
 }
 
-// ListSingings returns all singings ordered by start_date descending, then created_at descending.
+// ListSingings returns singings ordered by start date and creation time.
 func (s *Store) ListSingings(ctx context.Context) ([]model.Singing, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, title, location, classification, start_date, end_date, calendar_rule_id, default_book, created_at, finalized_at
-		FROM singings
-		ORDER BY start_date DESC, created_at DESC`)
-	if err != nil {
-		return nil, fmt.Errorf("secretary: list singings: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
+	query := fmt.Sprintf("%s ORDER BY start_date DESC, created_at DESC", singingColumns)
 	var out []model.Singing
-	for rows.Next() {
-		sg, err := scanSinging(rows)
+	for row, err := range dbx.Query[singingRow](ctx, s.db.QueryContext, query) {
+		if err != nil {
+			return nil, fmt.Errorf("secretary: list singings: %w", err)
+		}
+		sg, err := row.singing()
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, sg)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("secretary: iterate singings: %w", err)
-	}
 	return out, nil
 }
 
-type scanner interface {
-	Scan(dest ...any) error
+type singingRow struct {
+	ID             string               `dbx:"id"`
+	Title          string               `dbx:"title"`
+	Location       string               `dbx:"location"`
+	Classification model.Classification `dbx:"classification"`
+	StartDate      string               `dbx:"start_date"`
+	EndDate        string               `dbx:"end_date"`
+	CalendarRuleID string               `dbx:"calendar_rule_id"`
+	DefaultBook    string               `dbx:"default_book"`
+	CreatedAt      string               `dbx:"created_at"`
+	FinalizedAt    sql.NullString       `dbx:"finalized_at"`
 }
 
-func scanSinging(sc scanner) (model.Singing, error) {
-	var sg model.Singing
-	var class string
-	var createdStr string
-	var finalizedStr sql.NullString
-	err := sc.Scan(
-		&sg.ID,
-		&sg.Title,
-		&sg.Location,
-		&class,
-		&sg.StartDate,
-		&sg.EndDate,
-		&sg.CalendarRuleID,
-		&sg.DefaultBook,
-		&createdStr,
-		&finalizedStr,
-	)
+func (row singingRow) singing() (model.Singing, error) {
+	created, err := parseTimestamp(row.CreatedAt)
 	if err != nil {
-		return model.Singing{}, err
+		return model.Singing{}, fmt.Errorf("secretary: parse singing created_at %q: %w", row.CreatedAt, err)
 	}
-	sg.Classification = model.Classification(class)
-	created, err := parseTimestamp(createdStr)
-	if err != nil {
-		return model.Singing{}, fmt.Errorf("secretary: parse singing created_at %q: %w", createdStr, err)
-	}
-	sg.CreatedAt = created
-	if finalizedStr.Valid && finalizedStr.String != "" {
-		ft, err := parseTimestamp(finalizedStr.String)
+	sg := model.Singing{ID: row.ID, Title: row.Title, Location: row.Location, Classification: row.Classification, StartDate: row.StartDate, EndDate: row.EndDate, CalendarRuleID: row.CalendarRuleID, DefaultBook: row.DefaultBook, CreatedAt: created}
+	if row.FinalizedAt.Valid && row.FinalizedAt.String != "" {
+		ft, err := parseTimestamp(row.FinalizedAt.String)
 		if err != nil {
-			return model.Singing{}, fmt.Errorf("secretary: parse singing finalized_at %q: %w", finalizedStr.String, err)
+			return model.Singing{}, fmt.Errorf("secretary: parse singing finalized_at %q: %w", row.FinalizedAt.String, err)
 		}
 		sg.FinalizedAt = &ft
 	}
@@ -282,10 +268,7 @@ func scanSinging(sc scanner) (model.Singing, error) {
 }
 
 func parseTimestamp(raw string) (time.Time, error) {
-	if t, err := time.Parse(time.RFC3339Nano, raw); err == nil {
-		return t, nil
-	}
-	return time.Parse(time.RFC3339, raw)
+	return time.Parse(time.RFC3339Nano, raw)
 }
 
 func newID(prefix string) string {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/tychoish/odem/pkg/secretary/model"
 )
@@ -113,5 +114,47 @@ func TestStoreSingingCRUD(t *testing.T) {
 	}
 	if count != 1 {
 		t.Errorf("expected 1 singing_created event, got %d", count)
+	}
+}
+
+func TestSingingTimestampRoundTrip(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := openTestStore(t)
+	created := time.Date(2026, 2, 1, 1, 2, 3, 456000000, time.UTC)
+	finalized := created.Add(time.Hour)
+	for _, tc := range []struct {
+		name  string
+		final *time.Time
+	}{{"null", nil}, {"finalized", &finalized}} {
+		t.Run(tc.name, func(t *testing.T) {
+			sg, err := st.CreateSinging(ctx, model.Singing{Title: tc.name, Classification: model.ClassRegular, StartDate: "2026-02-01", CreatedAt: created, FinalizedAt: tc.final}, "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := st.GetSinging(ctx, sg.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.CreatedAt.Equal(created.Truncate(time.Second)) {
+				t.Fatalf("created at %v", got.CreatedAt)
+			}
+			if (got.FinalizedAt == nil) != (tc.final == nil) {
+				t.Fatalf("finalized at %v", got.FinalizedAt)
+			}
+			if tc.final != nil && (!got.FinalizedAt.Equal(tc.final.Truncate(time.Second)) || !sg.FinalizedAt.Equal(*got.FinalizedAt)) {
+				t.Fatalf("returned %v, stored %v", sg.FinalizedAt, got.FinalizedAt)
+			}
+			if _, err := st.db.ExecContext(ctx, "UPDATE singings SET created_at = ?, finalized_at = ? WHERE id = ?", created.Format(time.RFC3339Nano), finalized.Format(time.RFC3339Nano), sg.ID); err != nil {
+				t.Fatal(err)
+			}
+			got, err = st.GetSinging(ctx, sg.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.CreatedAt.Equal(created) || got.FinalizedAt == nil || !got.FinalizedAt.Equal(finalized) {
+				t.Fatalf("legacy timestamps: %+v", got)
+			}
+		})
 	}
 }

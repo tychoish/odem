@@ -372,7 +372,7 @@ func BuildAuditTrail(events []Event) ([]AuditEntry, error) {
 				ae.Summary = fmt.Sprintf("Redlined (replaced) seq %d", target)
 			}
 			if rp.Reason != "" {
-				ae.Summary += ": " + rp.Reason
+				ae.Summary = fmt.Sprintf("%s: %s", ae.Summary, rp.Reason)
 			}
 		case EventSingingFinalized:
 			var p FinalizedPayload
@@ -465,10 +465,10 @@ func (proj *Projection) applyMetadata(p MetadataPayload) {
 func formatPageRef(page, book, title string) string {
 	ref := page
 	if book != "" {
-		ref += " (" + book + ")"
+		ref = fmt.Sprintf("%s (%s)", ref, book)
 	}
 	if title != "" {
-		ref += " " + title
+		ref = fmt.Sprintf("%s %s", ref, title)
 	}
 	return strings.TrimSpace(ref)
 }
