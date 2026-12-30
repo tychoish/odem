@@ -138,7 +138,7 @@ func listMessengerOps(filter string) ([]OpSummary, int) {
 	return filtered, total
 }
 
-func parseResultView(command, raw string) ResultView {
+func (h *handlers) parseResultView(command, raw string) ResultView {
 	rv := ResultView{
 		Command:     command,
 		Title:       command,
@@ -158,11 +158,11 @@ func parseResultView(command, raw string) ResultView {
 			continue
 		}
 		if rv.Title == command && strings.HasSuffix(line, ":") && !strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "📃") && !strings.HasPrefix(line, "📊") && !strings.HasPrefix(line, "🗝") && !strings.HasPrefix(line, "✋") {
-			rv.Title = stripMarkdownMarkers(strings.TrimSuffix(line, ":"))
+			rv.Title = h.stripMarkdownMarkers(strings.TrimSuffix(line, ":"))
 			continue
 		}
 
-		card := parseCardLine(line)
+		card := h.parseCardLine(line)
 		if card.Heading != "" || card.Detail != "" || len(card.Fields) > 0 {
 			rv.Cards = append(rv.Cards, card)
 		}
@@ -171,9 +171,9 @@ func parseResultView(command, raw string) ResultView {
 	return rv
 }
 
-func parseCardLine(line string) ResultCard {
+func (h *handlers) parseCardLine(line string) ResultCard {
 	clean := strings.TrimSpace(strings.TrimPrefix(line, "- "))
-	clean = stripMarkdownMarkers(clean)
+	clean = h.stripMarkdownMarkers(clean)
 	if clean == "" {
 		return ResultCard{}
 	}
@@ -198,16 +198,17 @@ func parseCardLine(line string) ResultCard {
 	return ResultCard{Heading: clean}
 }
 
-var markdownMarkerReplacers = []*strings.Replacer{
-	strings.NewReplacer("**", ""), strings.NewReplacer("__", ""),
-	strings.NewReplacer("`", ""), strings.NewReplacer("*", ""),
-	strings.NewReplacer(" _", " "), strings.NewReplacer("_ ", " "),
+func newMarkdownReplacer() *strings.Replacer {
+	return strings.NewReplacer(
+		"**", "", "__", "", "`", "", "*", "",
+		" _", " ", "_ ", " ",
+	)
 }
 
-func stripMarkdownMarkers(s string) string {
-	for _, replacer := range markdownMarkerReplacers {
-		s = replacer.Replace(s)
-	}
-	s = strings.Trim(s, "_")
-	return strings.Join(strings.Fields(s), " ")
+func (h *handlers) stripMarkdownMarkers(s string) string {
+	var buf strings.Builder
+	buf.Grow(len(s))
+	// A Builder never returns a write error.
+	_, _ = h.markdownReplacer.WriteString(&buf, s)
+	return strings.Join(strings.Fields(strings.Trim(buf.String(), "_")), " ")
 }

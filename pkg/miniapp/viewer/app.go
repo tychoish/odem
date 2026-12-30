@@ -15,15 +15,17 @@ var viewerTemplates embed.FS
 // operations and leader/song/singing autocomplete against conn.
 func NewApp(conn *db.Connection) miniapp.App {
 	c := newCache(conn)
+	replacer := newMarkdownReplacer()
 	return miniapp.App{
 		ID:        "viewer",
 		Title:     "Minutes Viewer",
 		Templates: viewerTemplates,
 		Setup: func(r *miniapp.Router) {
 			h := &handlers{
-				conn:     conn,
-				cache:    c,
-				renderer: r.Renderer(),
+				markdownReplacer: replacer,
+				conn:             conn,
+				cache:            c,
+				renderer:         r.Renderer(),
 			}
 			r.Handle("GET /", http.HandlerFunc(h.handleHome))
 			r.Handle("GET /op/{name}", http.HandlerFunc(h.handleOp))

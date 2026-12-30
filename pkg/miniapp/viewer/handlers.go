@@ -175,9 +175,10 @@ func (c *cache) allKeys(ctx context.Context) []string {
 }
 
 type handlers struct {
-	conn     *db.Connection
-	cache    *cache
-	renderer miniapp.Renderer
+	markdownReplacer *strings.Replacer
+	conn             *db.Connection
+	cache            *cache
+	renderer         miniapp.Renderer
 }
 
 func (h *handlers) handleHome(w http.ResponseWriter, r *http.Request) {
@@ -366,7 +367,7 @@ func (h *handlers) executeOp(ctx context.Context, op dispatch.MinutesOperation, 
 			break
 		}
 	}
-	rv := parseResultView(reg.Command, strings.Join(parts, "\n\n"))
+	rv := h.parseResultView(reg.Command, strings.Join(parts, "\n\n"))
 	rv.Truncated = truncated
 	return rv
 }
