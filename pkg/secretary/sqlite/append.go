@@ -39,26 +39,18 @@ func (s *Store) ListEvents(ctx context.Context, singingID string) ([]model.Event
 		return nil, fmt.Errorf("secretary: check singing %q: %w", singingID, err)
 	}
 
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, singing_id, sequence_number, type, payload, amends_sequence, actor, created_at
-		FROM singing_events
-		WHERE singing_id = ?
-		ORDER BY sequence_number ASC`, singingID)
-	if err != nil {
-		return nil, fmt.Errorf("secretary: list events for %q: %w", singingID, err)
-	}
-	defer func() { _ = rows.Close() }()
-
+	query, args := dbx.SQL(`SELECT id, singing_id, sequence_number, type, payload, amends_sequence, actor, created_at
+        FROM singing_events WHERE singing_id = %? ORDER BY sequence_number ASC`, singingID)
 	var events []model.Event
-	for rows.Next() {
-		ev, err := s.scanEvent(rows)
+	for row, err := range dbx.Query[eventRow](ctx, s.db.QueryContext, query, args...) {
+		if err != nil {
+			return nil, fmt.Errorf("secretary: list events for %q: %w", singingID, err)
+		}
+		ev, err := row.event()
 		if err != nil {
 			return nil, err
 		}
 		events = append(events, ev)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("secretary: iterate events for %q: %w", singingID, err)
 	}
 	return events, nil
 }
@@ -328,25 +320,27 @@ func loadEventTypesTx(ctx context.Context, tx *sql.Tx, singingID string) (map[in
 	return out, nil
 }
 
-func (s *Store) scanEvent(sc scanner) (model.Event, error) {
-	var ev model.Event
-	var typeStr string
-	var payloadStr string
-	var amends sql.NullInt64
-	var createdStr string
-	if err := sc.Scan(&ev.ID, &ev.SingingID, &ev.SequenceNumber, &typeStr, &payloadStr, &amends, &ev.Actor, &createdStr); err != nil {
-		return model.Event{}, fmt.Errorf("secretary: scan event: %w", err)
+// eventRow is the persisted SQLite representation of an event.
+type eventRow struct {
+	ID             string          `dbx:"id"`
+	SingingID      string          `dbx:"singing_id"`
+	SequenceNumber int64           `dbx:"sequence_number"`
+	Type           model.EventType `dbx:"type"`
+	Payload        string          `dbx:"payload"`
+	AmendsSequence sql.NullInt64   `dbx:"amends_sequence"`
+	Actor          string          `dbx:"actor"`
+	CreatedAt      string          `dbx:"created_at"`
+}
+
+func (row eventRow) event() (model.Event, error) {
+	ts, err := parseTimestamp(row.CreatedAt)
+	if err != nil {
+		return model.Event{}, fmt.Errorf("secretary: parse event created_at %q: %w", row.CreatedAt, err)
 	}
-	ev.Type = model.EventType(typeStr)
-	ev.Payload = json.RawMessage(payloadStr)
-	if amends.Valid {
-		v := amends.Int64
+	ev := model.Event{ID: row.ID, SingingID: row.SingingID, SequenceNumber: row.SequenceNumber, Type: row.Type, Payload: json.RawMessage(row.Payload), Actor: row.Actor, CreatedAt: ts}
+	if row.AmendsSequence.Valid {
+		v := row.AmendsSequence.Int64
 		ev.AmendsSequence = &v
 	}
-	ts, err := parseTimestamp(createdStr)
-	if err != nil {
-		return model.Event{}, fmt.Errorf("secretary: parse event created_at %q: %w", createdStr, err)
-	}
-	ev.CreatedAt = ts
 	return ev, nil
 }
