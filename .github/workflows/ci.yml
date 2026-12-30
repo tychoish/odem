@@ -25,11 +25,11 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    env:
-      TMPDIR: ${{ runner.temp }}/odem-db
     steps:
       - name: Prepare temporary database directory
-        run: mkdir -p "$TMPDIR"
+        run: |
+          mkdir -p "$RUNNER_TEMP/odem-db"
+          echo "TMPDIR=$RUNNER_TEMP/odem-db" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
         with:
