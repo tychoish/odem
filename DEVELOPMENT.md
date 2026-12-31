@@ -4,23 +4,21 @@ Initialize submodules with `git submodule update --init --recursive` before
 building. Check the Go version in `go.mod`, the module cache, and any network
 or localhost socket restrictions before starting parallel validation.
 
-Use a separate temporary directory for each checkout or concurrent test run.
-The minutes database is stored in `TMPDIR`, or the system temporary directory
-when `TMPDIR` is unset. Initialize it before tests and keep package execution
-serial because packages in one run share the fixture:
+Run `./scripts/validate` from each checkout. CI uses this same command.
+It checks initialized submodules and the dependency cache, creates a fresh
+writable temporary directory, initializes the embedded SQLite fixture, builds,
+vets, and runs `go test -race -p 1 ./...`. The directory is removed on exit.
+Concurrent invocations have separate fixtures; packages within each invocation
+remain serial because they share that invocation's fixture. This deliberately
+avoids caching a database whose schema or embedded input may have changed.
 
-```sh
-export TMPDIR="$(mktemp -d)"
-go run ./cmd/odem.go setup
-go build ./...
-go test -race -p 1 ./...
-```
-
-Remove the temporary directory when the run finishes. Running tests that bind
-localhost may require permission in restricted environments. CI additionally
-runs golangci-lint; run the same lint check locally when available. Record the
-exact commands, branch commit, failures, and any separate retries in the
-handoff. Do not describe separate partial runs as a single full passing run.
+Preflight requires the Go version declared by that checkout's `go.mod`, writable
+Go build/module caches, dependency download access on a cold cache, and permission
+to bind localhost sockets. Check these before parallel execution. For restricted
+sandboxes, obtain permission for cache writes and socket tests. Run
+`golangci-lint run` as the additional CI lint gate. Record the exact command,
+branch head, elapsed time, exit status, and log location for each run; label
+separate partial retries explicitly.
 
 For review feedback, track each thread and review-body comment against the
 requested outcome, affected code, validation, and resulting commit. Inspect the
@@ -29,3 +27,13 @@ resolved. Leave partial fixes open and identify the remaining work. Prefer
 existing project and standard-library facilities over pass-through wrappers,
 duplicate types, unnecessary compatibility layers, and repeated string
 operations; inspect sibling code before adding a shared abstraction.
+
+Maintain `REVIEW-EVIDENCE.md` with one row for every inline thread and nonempty
+review body. Record the exact head, requested behavior, affected code, commands
+and results, and any missing scope. Before resolving, inspect behavior and
+compatibility independently of the implementation summary, rerun the relevant
+checks at that head, and confirm the entire request is covered. Never infer
+completion from an outdated diff or an existing resolved flag. Keep partial
+fixes open. Refresh the ledger whenever the head changes.
+
+Secretary requires Go 1.27+ for standard library uuid. See https://go.dev/doc/go1.27 and https://go.dev/dl/. CI uses go-version-file: go.mod. Writers use whole seconds; readers preserve legacy fractions and nullable finalized_at.

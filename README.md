@@ -128,7 +128,7 @@ lot. Apologies...
 
 1. You need to install Go. Do that according to [these
    directions](https://go.dev/doc/install). It's probably best if you
-   have the latest version of Go, but it needs to be at least Go 1.24.
+   have the latest version of Go, but it needs to be at least Go 1.27.
 
 3. You need to have a working terminal with git. I haven't tested this
    on Macs but it should be fine. There's nothing keeping this from
