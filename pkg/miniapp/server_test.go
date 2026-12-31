@@ -13,17 +13,15 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
-
-	"github.com/tychoish/odem"
 )
 
 func TestServerMultiAppRoutingAndAuth(t *testing.T) {
 	t.Parallel()
 
 	const token = "123456:SERVER_TEST_TOKEN"
-	conf := &odem.Configuration{}
-	conf.Telegram.BotToken = token
-	conf.Miniapp.AuthTTL = time.Hour
+	conf := Config{}
+	conf.BotToken = token
+	conf.AuthTTL = time.Hour
 
 	alphaFS := fstest.MapFS{
 		"templates/home.html": &fstest.MapFile{
@@ -152,9 +150,9 @@ func TestServerWorkerGracefulShutdown(t *testing.T) {
 	addr := ln.Addr().String()
 	_ = ln.Close()
 
-	conf := &odem.Configuration{}
-	conf.Miniapp.ListenAddr = addr
-	conf.Miniapp.DevMode = true
+	conf := Config{}
+	conf.ListenAddr = addr
+	conf.DevMode = true
 
 	s, err := NewServer(conf)
 	if err != nil {

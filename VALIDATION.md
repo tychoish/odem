@@ -50,3 +50,28 @@ Preflight failures and retries:
   checksum verification allowed the Go 1.27.0 tests and build to pass.
 - Org tracker lint reports existing document-wide findings; unrelated headings
   were left untouched. Read-only denote verification passed.
+
+## PR #3 generic framework extraction follow-up
+
+Initial verified changes committed as main ba7f057, secretary ea68e80,
+and miniapp 12976b4. A separate refactoring commit extracts generic Config,
+launch tools and shared assets into pkg/miniapp and moves the application into
+sibling pkg/viewer. Prior evidence above is a historical snapshot.
+
+- `go list -deps ./pkg/miniapp`: the sole Odem package is pkg/miniapp itself.
+- Focused framework/server/launch/lifecycle race tests: PASS.
+- `golangci-lint run`: PASS, 0 issues (/tmp/odem-pr3-extraction-lint.log).
+- `go run ./cmd/odem.go miniapp --help`: PASS.
+- Independent compiled consumer: `go run /tmp/odem-miniapp-smoke.go`: PASS;
+  health, full page, contextual escaping, static JS and HTMX fragment over HTTP.
+  Log: /tmp/odem-pr3-extraction-smoke.log.
+- Full `./scripts/validate` after the final source edit: PASS (exit 0), including
+  build, vet, and the entire race suite; fixture cleanup verified;
+  /tmp/odem-pr3-extraction-validation.log.
+
+Refactoring review: removed application configuration imports from the framework,
+moved reusable launch helper implementations and their tests together, retained
+app registry/config mapping in application code, and kept domain parsing with
+the viewer. No pass-through compatibility aliases or duplicate implementations.
+Process review: dependency inspection and an independent consumer smoke check
+verify the package boundary in addition to the ordinary full validation gate.

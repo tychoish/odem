@@ -31,7 +31,7 @@ Remote head: e06239a5ff7e5828a4968e909c3a06091ed8860a. Local checkout: .wt/pr-3.
 | [PRRT_kwDORuj8os7KkqkO](https://github.com/tychoish/odem/pull/3#discussion_r5101524593) (open remotely) | this ends up making things n-squared, can you fix?  | pkg/miniapp/render.go | Semantic tests and 10/100/500-page benchmark passed in all three modes | Remote thread remains open; reverify published head before resolution |
 | [PRRT_kwDORuj8os7KkthR](https://github.com/tychoish/odem/pull/3#discussion_r5101544586) (resolved remotely) | should not be handling strings like this in production code. use a strings/replacer/buffer (or strut package? | pkg/miniapp/viewer/content.go | Mutable buffer restores ordered semantics; viewer tests passed | Local changes are unpublished |
 | [PRRT_kwDORuj8os7Kkvxk](https://github.com/tychoish/odem/pull/3#discussion_r5101560347) (resolved remotely) | shouldn't this use the same service that the rest of the telegram bot uses, seems overly complex to have a separate command just for the miniapp, but may make sense to retain for local-only testing? | cmd/ep/miniapp.go | Shared server worker used; separate command retained for local development | None |
-| Review body PRR_kwDORuj8os8AAAABh0aSVg | I think it might make sense to separate miniapp framework code from the actual implementation (different packages.) | pkg/miniapp and pkg/miniapp/viewer | Package layout inspected: framework and viewer already separate | Upstream extraction deferred until second consumer |
+| Review body PRR_kwDORuj8os8AAAABh0aSVg | I think it might make sense to separate miniapp framework code from the actual implementation (different packages.) | pkg/miniapp and pkg/viewer | Follow-up extraction: independent framework Config and launch tools; sibling viewer application | Extraction verified locally by full race gate, lint and standalone HTTP consumer; unpublished |
 
 
 
@@ -67,3 +67,12 @@ Independent inspection and verification, 2026-12-31:
 The rows above are an inventory of remote requests, not authorization to resolve
 threads. Renderer remains open remotely. Final gate results are recorded in
 VALIDATION.md; refresh both documents for a changed head before resolving.
+
+User-required extraction follow-up (supersedes prior deferral): framework and
+Telegram launch helpers are in pkg/miniapp with its own Config; it imports no
+other Odem packages. Application handlers/templates/queries moved to pkg/viewer.
+Configuration mapping and registration remain in cmd/ep, built-in bot app menu
+in pkg/tgbot. Generic assets use Mini App/title and window.Miniapp branding.
+No compatibility aliases retain the prior nesting or coupling. Package boundary
+inspection, focused regressions, CLI smoke, lint and full gate all passed
+before the separate extraction commit. See VALIDATION.md for results.

@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"github.com/tychoish/grip"
+	"github.com/tychoish/odem"
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/miniapp"
-	"github.com/tychoish/odem/pkg/miniapp/viewer"
 	"github.com/tychoish/odem/pkg/odemcli"
+	"github.com/tychoish/odem/pkg/viewer"
 )
 
 // MiniappCmd runs the standalone Telegram Mini App HTTP server.
@@ -50,7 +51,7 @@ func (m *MiniappCmd) Run(ctx context.Context) error {
 		return err
 	}
 
-	srv, err := miniapp.NewServer(conf, viewer.NewApp(conn))
+	srv, err := miniapp.NewServer(miniappConfig(conf), viewer.NewApp(conn))
 	if err != nil {
 		return err
 	}
@@ -61,4 +62,18 @@ func (m *MiniappCmd) Run(ctx context.Context) error {
 		KV("local_assets", conf.Miniapp.LocalAssets || conf.Miniapp.DevMode))
 
 	return srv.Worker()(ctx)
+}
+
+// miniappConfig maps Odem settings at the application composition boundary.
+func miniappConfig(conf *odem.Configuration) miniapp.Config {
+	return miniapp.Config{
+		BotToken:    conf.Telegram.BotToken,
+		ListenAddr:  conf.Miniapp.ListenAddr,
+		AuthTTL:     conf.Miniapp.AuthTTL,
+		DevMode:     conf.Miniapp.DevMode,
+		DevUserID:   conf.Miniapp.DevUserID,
+		DevUsername: conf.Miniapp.DevUsername,
+		HTMXCDNURL:  conf.Miniapp.HTMXCDNURL,
+		LocalAssets: conf.Miniapp.LocalAssets,
+	}
 }

@@ -42,7 +42,7 @@ func newTestServer(t *testing.T, conn *db.Connection, localAssets bool) *miniapp
 		// Still allow test requests without Telegram token via direct dev user bypass only in localAssets tests.
 		conf.Telegram.BotToken = "test-token"
 	}
-	s, err := miniapp.NewServer(conf, NewApp(conn))
+	s, err := miniapp.NewServer(miniapp.Config{BotToken: conf.Telegram.BotToken, DevMode: conf.Miniapp.DevMode, LocalAssets: conf.Miniapp.LocalAssets, HTMXCDNURL: conf.Miniapp.HTMXCDNURL}, NewApp(conn))
 	if err != nil {
 		t.Fatalf("miniapp.NewServer: %v", err)
 	}

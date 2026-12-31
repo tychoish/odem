@@ -12,11 +12,22 @@ import (
 
 	"github.com/tychoish/fun/fnx"
 	"github.com/tychoish/fun/srv"
-	"github.com/tychoish/odem"
 )
 
 // DefaultListenAddr is the default standalone listen address for the Miniapp HTTP server.
 const DefaultListenAddr = "127.0.0.1:8443"
+
+// Config configures the reusable HTTP server independently of application settings.
+type Config struct {
+	BotToken    string
+	ListenAddr  string
+	AuthTTL     time.Duration
+	DevMode     bool
+	DevUserID   int64
+	DevUsername string
+	HTMXCDNURL  string
+	LocalAssets bool
+}
 
 // Server mounts shared static assets, a health endpoint, and one or more Apps
 // behind Telegram initData authentication.
@@ -29,24 +40,21 @@ type Server struct {
 // NewServer initializes templates for all provided apps once, builds the HTTP
 // router with Telegram initData auth middleware on /app/{id}/, and returns a
 // Server ready to mount via Handler() or run via Worker().
-func NewServer(conf *odem.Configuration, apps ...App) (*Server, error) {
-	if conf == nil {
-		return nil, errors.New("miniapp: configuration is required")
-	}
+func NewServer(conf Config, apps ...App) (*Server, error) {
 
 	var devUser *TelegramUser
-	if conf.Miniapp.DevMode {
+	if conf.DevMode {
 		devUser = &TelegramUser{
-			ID:        cmp.Or(conf.Miniapp.DevUserID, int64(1)),
-			FirstName: cmp.Or(conf.Miniapp.DevUsername, "Dev"),
-			Username:  cmp.Or(conf.Miniapp.DevUsername, "dev"),
+			ID:        cmp.Or(conf.DevUserID, int64(1)),
+			FirstName: cmp.Or(conf.DevUsername, "Dev"),
+			Username:  cmp.Or(conf.DevUsername, "dev"),
 		}
 	}
 
 	authMW := AuthMiddleware(AuthConfig{
-		BotToken: conf.Telegram.BotToken,
-		MaxAge:   cmp.Or(conf.Miniapp.AuthTTL, 24*time.Hour),
-		DevMode:  conf.Miniapp.DevMode,
+		BotToken: conf.BotToken,
+		MaxAge:   cmp.Or(conf.AuthTTL, 24*time.Hour),
+		DevMode:  conf.DevMode,
 		DevUser:  devUser,
 	})
 
@@ -73,9 +81,9 @@ func NewServer(conf *odem.Configuration, apps ...App) (*Server, error) {
 		renderer, err := NewTemplateRenderer(app.Templates, RenderOptions{
 			Title:       cmp.Or(app.Title, id),
 			BasePath:    basePath,
-			HTMXCDNURL:  conf.Miniapp.HTMXCDNURL,
-			LocalAssets: conf.Miniapp.LocalAssets,
-			DevMode:     conf.Miniapp.DevMode,
+			HTMXCDNURL:  conf.HTMXCDNURL,
+			LocalAssets: conf.LocalAssets,
+			DevMode:     conf.DevMode,
 			FuncMap:     app.FuncMap,
 		})
 		if err != nil {
@@ -127,7 +135,7 @@ func NewServer(conf *odem.Configuration, apps ...App) (*Server, error) {
 	})
 
 	return &Server{
-		listenAddr: cmp.Or(conf.Miniapp.ListenAddr, DefaultListenAddr),
+		listenAddr: cmp.Or(conf.ListenAddr, DefaultListenAddr),
 		handler:    rootMux,
 		apps:       appInfos,
 	}, nil
@@ -140,7 +148,7 @@ func (s *Server) Handler() http.Handler {
 
 // Worker returns an fnx.Worker running the standalone HTTP server via srv.HTTP.
 func (s *Server) Worker() fnx.Worker {
-	return srv.HTTP("odem-miniapp",
+	return srv.HTTP("miniapp",
 		time.Minute,
 		&http.Server{
 			Addr:    s.listenAddr,

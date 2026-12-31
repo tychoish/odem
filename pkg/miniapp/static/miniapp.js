@@ -50,7 +50,7 @@
   var mainBtnHandler = null;
   var backBtnHandler = null;
 
-  window.OdemMiniapp = {
+  window.Miniapp = {
     getInitData: resolveInitData,
     showAlert: showAlert,
     setMainButton: function (text, onClick) {

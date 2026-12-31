@@ -17,11 +17,11 @@ import (
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/mcpsrv"
 	"github.com/tychoish/odem/pkg/miniapp"
-	"github.com/tychoish/odem/pkg/miniapp/viewer"
 	"github.com/tychoish/odem/pkg/navigator"
 	"github.com/tychoish/odem/pkg/odemcli"
 	"github.com/tychoish/odem/pkg/reportui"
 	"github.com/tychoish/odem/pkg/tgbot"
+	"github.com/tychoish/odem/pkg/viewer"
 )
 
 type MCPCmd struct {
@@ -79,7 +79,7 @@ func (t *TelegramCmd) Run(ctx context.Context) error {
 	if !conf.Miniapp.Enabled {
 		return runTelegramServices(ctx, bot.Start, nil)
 	}
-	app, err := miniapp.NewServer(conf, viewer.NewApp(conn))
+	app, err := miniapp.NewServer(miniappConfig(conf), viewer.NewApp(conn))
 	if err != nil {
 		return err
 	}

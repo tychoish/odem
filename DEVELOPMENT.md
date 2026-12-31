@@ -35,3 +35,13 @@ compatibility independently of the implementation summary, rerun the relevant
 checks at that head, and confirm the entire request is covered. Never infer
 completion from an outdated diff or an existing resolved flag. Keep partial
 fixes open. Refresh the ledger whenever the head changes.
+
+The generic Telegram Mini App framework and tools live in `pkg/miniapp`:
+authentication, routing, rendering, embedded shared assets, and Telegram launch
+links/buttons. It takes its own `miniapp.Config` and imports no other Odem
+packages. The Minutes application lives in sibling `pkg/viewer` and owns domain
+queries, parsing, handlers, and templates. `cmd/ep` maps Odem configuration and
+registers apps; `pkg/tgbot` owns the built-in app list and bot interactions.
+The browser helper is `window.Miniapp`; shared layouts use the supplied app title.
+Verify the boundary with `go list -deps ./pkg/miniapp`: the only package under
+`github.com/tychoish/odem` in the output must be `pkg/miniapp` itself.
