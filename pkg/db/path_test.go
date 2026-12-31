@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-func TestDBPathUsesTemporaryDirectory(t *testing.T) {
+func TestPathUsesTemporaryDirectory(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TMPDIR", dir)
-	if got, want := getDBpath(), filepath.Join(dir, dbname); got != want {
-		t.Fatalf("database path = %q, want %q", got, want)
+	if got := Path(); got != filepath.Join(dir, dbname) {
+		t.Fatalf("Path() = %q", got)
 	}
 }

@@ -27,7 +27,7 @@ import (
 var packaged embed.FS
 
 func Reset() error {
-	dbPath := getDBpath()
+	dbPath := Path()
 	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
 		return nil
 	}
@@ -48,7 +48,7 @@ func RebuildCommand(ctx context.Context, conf *odem.Configuration) error {
 func Init(ctx context.Context) (err error) {
 	var ec erc.Collector
 	defer func() { ec.Push(err); err = ec.Resolve() }()
-	dbPath := getDBpath()
+	dbPath := Path()
 	// if the database exists, in /tmp we can just use it as a timesaving measure.
 	conf := odem.GetConfiguration(ctx)
 	grip.Warning(grip.When(conf == nil, "configuration is nil!"))
@@ -150,13 +150,14 @@ func odemBinaryMtime() time.Time {
 }
 
 func odemTempDBMtime() time.Time {
-	stat, err := os.Stat(getDBpath())
+	stat, err := os.Stat(Path())
 	if os.IsNotExist(err) || stat == nil {
 		return time.Time{}
 	}
 	return stat.ModTime()
 }
 
-func getDBpath() string             { return filepath.Join(os.TempDir(), dbname) }
+// Path returns the minutes database path under the system temporary directory.
+func Path() string                  { return filepath.Join(os.TempDir(), dbname) }
 func pwd() string                   { v, _ := os.Getwd(); return v }
 func lookInPath(name string) string { v, _ := exec.LookPath(name); return v }

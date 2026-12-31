@@ -66,6 +66,12 @@ type Configuration struct {
 		RemoteMCP bool
 		Hostname  string
 	} `bson:"-" json:"-" yaml:"-"`
+	Secretary struct {
+		DBPath                string `bson:"db_path" json:"db_path" yaml:"db_path"`
+		GoogleCredentialsFile string `bson:"google_credentials_file" json:"google_credentials_file" yaml:"google_credentials_file"`
+		DefaultBook           string `bson:"default_book" json:"default_book" yaml:"default_book"`
+		SubmitHook            string `bson:"submit_hook" json:"submit_hook" yaml:"submit_hook"`
+	} `bson:"secretary" json:"secretary" yaml:"secretary"`
 }
 
 func ReadConfiguration(paths ...string) (_ *Configuration, err error) {
