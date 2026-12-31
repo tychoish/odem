@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/tychoish/fun/confl"
 	"github.com/tychoish/fun/dt"
@@ -15,10 +16,12 @@ import (
 	"github.com/tychoish/odem/pkg/db"
 	"github.com/tychoish/odem/pkg/dispatch"
 	"github.com/tychoish/odem/pkg/mcpsrv"
+	"github.com/tychoish/odem/pkg/miniapp"
 	"github.com/tychoish/odem/pkg/navigator"
 	"github.com/tychoish/odem/pkg/odemcli"
 	"github.com/tychoish/odem/pkg/reportui"
 	"github.com/tychoish/odem/pkg/tgbot"
+	"github.com/tychoish/odem/pkg/viewer"
 )
 
 type MCPCmd struct {
@@ -72,7 +75,41 @@ func (t *TelegramCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return tgbot.NewService(ctx, conf, conn).Start(ctx)
+	bot := tgbot.NewService(ctx, conf, conn)
+	if !conf.Miniapp.Enabled {
+		return runTelegramServices(ctx, bot.Start, nil)
+	}
+	app, err := miniapp.NewServer(miniappConfig(conf), viewer.NewApp(conn))
+	if err != nil {
+		return err
+	}
+	return runTelegramServices(ctx, bot.Start, app.Worker())
+}
+
+// runTelegramServices stops both services when either exits, preserving the
+// originating error while ignoring cancellation caused by peer shutdown.
+func runTelegramServices(ctx context.Context, bot, app fnx.Worker) error {
+	if app == nil {
+		return bot(ctx)
+	}
+	var group sync.WaitGroup
+	var failures erc.Collector
+	groupCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	run := func(worker fnx.Worker) func() {
+		return func() {
+			err := worker(groupCtx)
+			if err == context.Canceled && groupCtx.Err() != nil {
+				return
+			}
+			failures.Push(err)
+			cancel()
+		}
+	}
+	group.Go(run(bot))
+	group.Go(run(app))
+	group.Wait()
+	return failures.Resolve()
 }
 
 type NavigateCmd struct{}

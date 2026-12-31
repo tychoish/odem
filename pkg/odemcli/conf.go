@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/tychoish/fun/erc"
 	"github.com/tychoish/grip"
@@ -70,6 +71,10 @@ func ResolveConfig(flags ...ConfigFlags) (*odem.Configuration, error) {
 			GOARCH: runtime.GOARCH,
 		})
 	}
+
+	conf.Miniapp.ListenAddr = cmp.Or(conf.Miniapp.ListenAddr, "127.0.0.1:8443")
+	conf.Miniapp.AuthTTL = cmp.Or(conf.Miniapp.AuthTTL, 24*time.Hour)
+	conf.Miniapp.HTMXCDNURL = cmp.Or(conf.Miniapp.HTMXCDNURL, "https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js")
 
 	return conf, nil
 }

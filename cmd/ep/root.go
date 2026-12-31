@@ -19,6 +19,7 @@ type RootCmd struct {
 	Report    ReportCmd   `cmd:"report" help:"generate a markdown report for a singer"`
 	MCP       MCPCmd      `cmd:"mcp" help:"run an MCP server (stdio) that provides access to Sacred Harp Minutes Data and analysis."`
 	Telegram  TelegramCmd `cmd:"telegram" help:"telegram chat bot service"`
+	Miniapp   MiniappCmd  `cmd:"miniapp" help:"run the Telegram Mini App HTTP server"`
 	Version   VersionCmd  `cmd:"version" help:"returns the version and build information of the binary"`
 	Docs      DocsCmd     `cmd:"docs" help:"access to 'odem' package documentation"`
 	Hacking   HackingCmd  `cmd:"hacking" help:"hacking and testing"`
@@ -30,6 +31,7 @@ func (r *RootCmd) CommandAliases() map[string]string {
 		"v":        "version",
 		"hack":     "hacking",
 		"tg":       "telegram",
+		"ma":       "miniapp",
 		"nav":      "navigator",
 		"navigate": "navigator",
 		"menu":     "navigator",

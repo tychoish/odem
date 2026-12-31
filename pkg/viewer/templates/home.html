@@ -1,0 +1,21 @@
+{{define "content"}}
+<section class="ma-card">
+  <h2 class="ma-card-title">{{.Title}}</h2>
+  <p class="ma-card-meta">Browse {{.TotalOps}} Sacred Harp minutes queries.</p>
+  <div class="ma-field" style="margin-top: 0.65rem;">
+    <input
+      class="ma-input"
+      type="search"
+      name="q"
+      value="{{.Query}}"
+      placeholder="Filter operations (e.g. buddies, lyrics, key)..."
+      hx-get="/app/viewer/"
+      hx-trigger="keyup changed delay:200ms, search"
+      hx-target="#op-list"
+      hx-swap="outerHTML"
+      hx-indicator="#op-filter-loading">
+    <span id="op-filter-loading" class="htmx-indicator">Filtering…</span>
+  </div>
+</section>
+{{template "op_list" .}}
+{{end}}

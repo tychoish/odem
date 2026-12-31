@@ -1,0 +1,80 @@
+{{define "op_list"}}
+<div id="op-list" class="ma-list">
+  {{if .Ops}}
+    {{range .Ops}}
+    <a class="ma-list-item" href="/app/viewer/op/{{.Command}}">
+      <div class="ma-row" style="justify-content: space-between;">
+        <strong>{{.Command}}</strong>
+        {{if .IsDocument}}
+          <span class="ma-badge">document</span>
+        {{else if .Requires}}
+          <span class="ma-badge">{{range $i, $r := .Requires}}{{if $i}}, {{end}}{{$r}}{{end}}</span>
+        {{else}}
+          <span class="ma-badge">global</span>
+        {{end}}
+      </div>
+      <p class="ma-card-meta" style="margin-top: 0.25rem;">{{.Description}}</p>
+    </a>
+    {{end}}
+  {{else}}
+    <div class="ma-empty">No operations match "{{.Query}}".</div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "suggestions"}}
+<div id="{{if eq .Kind "songs"}}song{{else if eq .Kind "singings"}}singing{{else}}leader{{end}}-suggestions" class="ma-suggestions">
+  {{range .Items}}
+  <button
+    type="button"
+    class="ma-suggestion"
+    data-target="{{$.TargetInputID}}"
+    data-value="{{.Value}}"
+    onclick="var el=document.getElementById(this.dataset.target);if(el){el.value=this.dataset.value;}this.parentElement.innerHTML='';">
+    {{.Label}}
+  </button>
+  {{else}}
+    {{if .Query}}<span class="ma-hint">No matches for "{{.Query}}".</span>{{end}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "results"}}
+<section id="results">
+  {{if .Error}}
+    <div class="ma-error">{{.Error}}</div>
+  {{else if .Cards}}
+    <div class="ma-card">
+      <div class="ma-row" style="justify-content: space-between;">
+        <h3 class="ma-card-title">{{.Title}}</h3>
+        <span class="ma-badge">{{.Count}} item(s){{if .Truncated}} · truncated{{end}}</span>
+      </div>
+    </div>
+    <div class="ma-list">
+      {{range .Cards}}
+      <article class="ma-card" style="margin-bottom: 0;">
+        {{if .Heading}}<h4 class="ma-card-title">{{.Heading}}</h4>{{end}}
+        {{if .Detail}}<p class="ma-card-meta">{{.Detail}}</p>{{end}}
+        {{if .Fields}}
+          <div style="margin-top: 0.35rem;">
+            {{range .Fields}}
+            <div class="ma-kv">
+              <span class="ma-kv-key">{{.Label}}</span>
+              <span class="ma-kv-val">{{.Value}}</span>
+            </div>
+            {{end}}
+          </div>
+        {{end}}
+      </article>
+      {{end}}
+    </div>
+  {{else if .RawMarkdown}}
+    <article class="ma-card">
+      <h3 class="ma-card-title">{{.Title}}</h3>
+      <pre class="ma-pre">{{.RawMarkdown}}</pre>
+    </article>
+  {{else}}
+    <div class="ma-empty">No results returned.</div>
+  {{end}}
+</section>
+{{end}}
