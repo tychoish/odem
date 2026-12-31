@@ -328,20 +328,26 @@ LIMIT ?;`
 	return dbx.Query[models.SingingBuddy](ctx, conn.db.QueryContext, query, name, name, cmp.Or(limit, 32))
 }
 
-func (conn *Connection) PopularAsObserved(ctx context.Context, name string, limit int) iter.Seq2[models.LeaderSongRank, error] {
-	const query = `
-SELECT lsa.attendance_count AS count, bsj.page_num AS song_page, s.title AS song_title, bsj.keys AS song_keys
-FROM leader_song_attendance AS lsa
-JOIN songs AS s ON s.id = lsa.song_id
-JOIN book_song_joins AS bsj ON bsj.song_id = lsa.song_id AND bsj.book_id = 2
-WHERE lsa.leader_id IN (
-    SELECT l.id FROM leaders AS l
+// Resolve canonical names before visiting attendance rows. Materialization and
+// CROSS JOIN keep SQLite from starting with the full attendance table.
+const popularAsObservedQuery = `
+WITH target_leaders AS MATERIALIZED (
+    SELECT l.id
+    FROM leaders AS l
     LEFT JOIN (SELECT alias, MIN(name) AS name FROM leader_name_aliases WHERE leader_id IS NOT NULL GROUP BY alias) AS lna ON lna.alias = l.name
     WHERE CAST(COALESCE(lna.name, l.name, '') AS TEXT) = ?
 )
+SELECT lsa.attendance_count AS count, bsj.page_num AS song_page, s.title AS song_title, bsj.keys AS song_keys
+FROM target_leaders AS target
+CROSS JOIN leader_song_attendance AS lsa ON lsa.leader_id = target.id
+JOIN songs AS s ON s.id = lsa.song_id
+JOIN book_song_joins AS bsj ON bsj.song_id = lsa.song_id AND bsj.book_id = 2
 ORDER BY count DESC
-LIMIT ?;`
-	return dbx.Query[models.LeaderSongRank](ctx, conn.db.QueryContext, query, name, cmp.Or(limit, 32))
+LIMIT ?;
+`
+
+func (conn *Connection) PopularAsObserved(ctx context.Context, name string, limit int) iter.Seq2[models.LeaderSongRank, error] {
+	return dbx.Query[models.LeaderSongRank](ctx, conn.db.QueryContext, popularAsObservedQuery, name, cmp.Or(limit, 32))
 }
 
 func (conn *Connection) SingingStrangers(ctx context.Context, name string, limit int) iter.Seq2[models.SingingStranger, error] {
@@ -650,7 +656,8 @@ top_other_leaders AS (
     JOIN minutes AS m ON m.id = slj.minutes_id
     LEFT JOIN (SELECT alias, MIN(name) AS name FROM leader_name_aliases WHERE leader_id IS NOT NULL GROUP BY alias) AS lna ON lna.alias = l.name
     LEFT JOIN leader_name_invalid AS inv ON inv.name = l.name
-    WHERE l.name != ?
+    WHERE lss.song_id IN (SELECT song_id FROM my_songs)
+    AND l.name != ?
     AND inv.name IS NULL
     GROUP BY lss.song_id, lss.leader_id
 )
