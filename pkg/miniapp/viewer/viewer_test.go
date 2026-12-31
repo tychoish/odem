@@ -187,7 +187,7 @@ func TestViewerDBQueriesAndAutocomplete(t *testing.T) {
 func TestParseResultView(t *testing.T) {
 	t.Parallel()
 	raw := "Most led songs for **Bud Oliver**:\n\n📃 `32t  ` _Corinth_ (A Major): **12** times\n📃 `49t  ` *Old Hundred* (G Major): **9** times"
-	h := &handlers{markdownReplacer: newMarkdownReplacer()}
+	h := &handlers{}
 	rv := h.parseResultView("most-led", raw)
 	if rv.Title != "Most led songs for Bud Oliver" {
 		t.Errorf("Title = %q", rv.Title)

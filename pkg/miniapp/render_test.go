@@ -205,18 +205,23 @@ func TestTemplateRendererFullVsHTMX(t *testing.T) {
 
 func BenchmarkRenderer(b *testing.B) {
 	for _, n := range []int{10, 100, 500} {
-		for _, custom := range []bool{false, true} {
-			b.Run(fmt.Sprintf("pages=%d/custom=%t", n, custom), func(b *testing.B) {
+		for _, mode := range []string{"default", "custom", "conflicting"} {
+			b.Run(fmt.Sprintf("pages=%d/%s", n, mode), func(b *testing.B) {
 				pages := fstest.MapFS{}
 				for i := 0; i < n; i++ {
-					pages[fmt.Sprintf("page-%d.html", i)] = &fstest.MapFile{Data: []byte(fmt.Sprintf(`{{define "content"}}hello{{end}}{{define "partial-%d"}}partial{{end}}`, i))}
+					definition := fmt.Sprintf(`{{define "content"}}hello{{end}}{{define "partial-%d"}}partial{{end}}`, i)
+					if mode == "conflicting" {
+						definition = fmt.Sprintf(`{{define "content"}}{{template "badge" .}}{{end}}{{define "badge"}}page %d{{end}}`, i)
+					}
+					pages[fmt.Sprintf("page-%d.html", i)] = &fstest.MapFile{Data: []byte(definition)}
 				}
 				var opts RenderOptions
-				if custom {
-					opts.LayoutFS = fstest.MapFS{"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}{{template "content" .Data}}{{end}}`)}}
+				if mode != "default" {
+					opts.LayoutFS = fstest.MapFS{"templates/layout.html": &fstest.MapFile{Data: []byte(`{{define "layout"}}{{template "content" .Data}}{{end}}{{define "badge"}}shared{{end}}`)}}
 				}
+				b.ReportAllocs()
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for b.Loop() {
 					if _, err := NewTemplateRenderer(pages, opts); err != nil {
 						b.Fatal(err)
 					}

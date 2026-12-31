@@ -3,10 +3,10 @@ package ep
 import (
 	"cmp"
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/tychoish/fun/confl"
 	"github.com/tychoish/fun/dt"
@@ -22,7 +22,6 @@ import (
 	"github.com/tychoish/odem/pkg/odemcli"
 	"github.com/tychoish/odem/pkg/reportui"
 	"github.com/tychoish/odem/pkg/tgbot"
-	"golang.org/x/sync/errgroup"
 )
 
 type MCPCmd struct {
@@ -93,22 +92,24 @@ func runTelegramServices(ctx context.Context, bot, app fnx.Worker) error {
 	if app == nil {
 		return bot(ctx)
 	}
-	group, groupCtx := errgroup.WithContext(ctx)
-	groupCtx, cancel := context.WithCancel(groupCtx)
+	var group sync.WaitGroup
+	var failures erc.Collector
+	groupCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	run := func(worker fnx.Worker) func() error {
-		return func() error {
+	run := func(worker fnx.Worker) func() {
+		return func() {
 			err := worker(groupCtx)
-			if errors.Is(err, context.Canceled) && groupCtx.Err() != nil {
-				return nil
+			if err == context.Canceled && groupCtx.Err() != nil {
+				return
 			}
-			defer cancel()
-			return err
+			failures.Push(err)
+			cancel()
 		}
 	}
 	group.Go(run(bot))
 	group.Go(run(app))
-	return group.Wait()
+	group.Wait()
+	return failures.Resolve()
 }
 
 type NavigateCmd struct{}

@@ -75,3 +75,18 @@ func TestTelegramServicesLifecycle(t *testing.T) {
 		}
 	})
 }
+
+// Both workers can fail during shutdown; neither error may be discarded.
+func TestTelegramServicesPreservesPeerErrors(t *testing.T) {
+	first := errors.New("bot failure")
+	second := errors.New("server shutdown failure")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := runTelegramServices(ctx,
+		func(context.Context) error { return first },
+		func(ctx context.Context) error { <-ctx.Done(); return errors.Join(context.Canceled, second) },
+	)
+	if !errors.Is(err, first) || !errors.Is(err, second) {
+		t.Fatalf("lost worker error: %v", err)
+	}
+}

@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 
@@ -198,17 +199,26 @@ func (h *handlers) parseCardLine(line string) ResultCard {
 	return ResultCard{Heading: clean}
 }
 
-func newMarkdownReplacer() *strings.Replacer {
-	return strings.NewReplacer(
-		"**", "", "__", "", "`", "", "*", "",
-		" _", " ", "_ ", " ",
-	)
-}
-
+// stripMarkdownMarkers preserves the ordered cleanup used by messenger output.
+// Compact in place so removing a marker can expose a match for the next pass.
 func (h *handlers) stripMarkdownMarkers(s string) string {
-	var buf strings.Builder
-	buf.Grow(len(s))
-	// A Builder never returns a write error.
-	_, _ = h.markdownReplacer.WriteString(&buf, s)
-	return strings.Join(strings.Fields(strings.Trim(buf.String(), "_")), " ")
+	buf := []byte(s)
+	for _, rule := range []struct{ old, replacement string }{
+		{"**", ""}, {"__", ""}, {"`", ""}, {"*", ""},
+		{" _", " "}, {"_ ", " "},
+	} {
+		write := 0
+		for read := 0; read < len(buf); {
+			if bytes.HasPrefix(buf[read:], []byte(rule.old)) {
+				write += copy(buf[write:], rule.replacement)
+				read += len(rule.old)
+			} else {
+				buf[write] = buf[read]
+				write++
+				read++
+			}
+		}
+		buf = buf[:write]
+	}
+	return strings.Join(strings.Fields(strings.Trim(string(buf), "_")), " ")
 }

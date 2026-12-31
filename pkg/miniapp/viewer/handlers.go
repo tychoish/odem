@@ -175,10 +175,9 @@ func (c *cache) allKeys(ctx context.Context) []string {
 }
 
 type handlers struct {
-	markdownReplacer *strings.Replacer
-	conn             *db.Connection
-	cache            *cache
-	renderer         miniapp.Renderer
+	conn     *db.Connection
+	cache    *cache
+	renderer miniapp.Renderer
 }
 
 func (h *handlers) handleHome(w http.ResponseWriter, r *http.Request) {
