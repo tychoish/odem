@@ -34,5 +34,22 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Validate with isolated database fixture
-        run: ./scripts/validate
+      - name: Initialize isolated database fixture
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: go run ./cmd/odem.go setup
+
+      - name: Build
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: go build ./...
+
+      - name: Vet
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: go vet ./...
+
+      - name: Test with race detector
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: go test -race -p 1 ./...
